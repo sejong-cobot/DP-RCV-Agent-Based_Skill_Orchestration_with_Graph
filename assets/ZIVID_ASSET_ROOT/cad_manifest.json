@@ -1,0 +1,33 @@
+{
+  "adapter_version": 2,
+  "source_url": "https://www.zivid.com/hubfs/files/CAD/Zivid%203.stl",
+  "source_sha256": "5112f43bf50c02d539fc3f79bdb66806615dc715b395376bba62885db186a305",
+  "source_units": "mm",
+  "source_bounds_mm": [
+    [
+      7.48160457611084,
+      13.585395812988281,
+      0.038798898458480835
+    ],
+    [
+      343.0713195800781,
+      83.42349243164062,
+      132.48980712890625
+    ]
+  ],
+  "casing_dimensions_m": [
+    0.3355897150039673,
+    0.06983809661865234,
+    0.13245100823044778
+  ],
+  "triangles": 242598,
+  "optical_center_stl_mm_nominal": [
+    300.5,
+    50.0854,
+    87.0
+  ],
+  "registration": "Nominal CAD assembly registration; not measured per-unit calibration",
+  "material": "Uniform matte dark metal approximation; manufacturer CAD has no textures",
+  "collision": "Static convex hull of the official casing mesh",
+  "output": "/DATA/ykkim/graph-as-policy/assets/warehouse/zivid/zivid3_xl250_casing.usdc"
+}

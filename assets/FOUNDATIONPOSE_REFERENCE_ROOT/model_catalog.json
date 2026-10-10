@@ -1,0 +1,22 @@
+{
+  "source_kind": "independent_rgbd_model_catalog",
+  "models": [
+    {
+      "model_id": "A",
+      "manifest": "A/model_manifest.json",
+      "manifest_sha256": "bd7e9bd3b38d0d897a1ae36ef6efc11b9eeb748764f135c0b85febd615aa1799"
+    },
+    {
+      "model_id": "B",
+      "manifest": "B/model_manifest.json",
+      "manifest_sha256": "005370b80519da994affc485ef0732069916c29d9021ddfd5a984c999ab6d590"
+    },
+    {
+      "model_id": "C",
+      "manifest": "C/model_manifest.json",
+      "manifest_sha256": "feba6cc6da798ac04e333b6668127a6eac3f3c2c72a06a148d7cff61c454cad0"
+    }
+  ],
+  "selection_contract": "Choose only from observed RGB-D top extents; reject ambiguous footprints",
+  "script_sha256": "d2404ce760d710049756bd957c4a6b08856e3a6cd56c5036148c2679438d7fb2"
+}

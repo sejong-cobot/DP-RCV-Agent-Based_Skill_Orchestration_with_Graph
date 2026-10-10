@@ -1,0 +1,16 @@
+{
+  "source": "https://github.com/DoosanRobotics/doosan-robot2",
+  "commit": "6c5f3ba622bfa9d6f9cffebf21fa44f57db55b48",
+  "source_usd_sha256": "b60b66cf503ff6a550cb26f1df8016baa9e4bbc2fbdc95b297a80297e09c4487",
+  "asset_sha256": "db88dbad90ecd2d818fd75f755e9d364b935a65fba3d9d0dccea1126e2753f26",
+  "cups": 6,
+  "cup_diameter_m": 0.048,
+  "tcp_offset_m": [
+    0,
+    0,
+    0.18
+  ],
+  "tool_mass_kg": 1.2,
+  "vacuum_model": "Isaac Sim SurfaceGripper, 6 physical attachment points; force-limited rigid seal approximation",
+  "tool_inertia": "conservative additive approximation; not measured hardware CAD"
+}

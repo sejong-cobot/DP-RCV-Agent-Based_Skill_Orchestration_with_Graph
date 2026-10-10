@@ -1,0 +1,2 @@
+# CPU-only GaP schema validation; Graphviz is a system dependency.
+numpy==2.5.3

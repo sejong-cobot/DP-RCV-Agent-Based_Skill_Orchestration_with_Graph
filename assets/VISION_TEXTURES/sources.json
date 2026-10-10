@@ -1,0 +1,56 @@
+[
+  {
+    "file": "plywood_color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plywood/plywood_diff_2k.jpg",
+    "license": "CC0",
+    "sha256": "050a15a796413b91c9cd5ca026dd3c4df83746bb1103ae14ae91503577dead8c"
+  },
+  {
+    "file": "plywood_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plywood/plywood_rough_2k.jpg",
+    "license": "CC0",
+    "sha256": "bfd6947bca45a306f8c29add227c5eb9c7903d0cf1e72ce114483eb75305aa74"
+  },
+  {
+    "file": "plywood_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plywood/plywood_nor_gl_2k.jpg",
+    "license": "CC0",
+    "sha256": "2391dbe49aaecd6584d12731d4470bf91ba33b5c7f05c78ec5900fcae28f0310"
+  },
+  {
+    "file": "concrete_floor_worn_001_color.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.jpg",
+    "license": "CC0",
+    "sha256": "e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4"
+  },
+  {
+    "file": "concrete_floor_worn_001_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_rough_2k.jpg",
+    "license": "CC0",
+    "sha256": "b904992f0d75da2c41edf832bbb838622cca076f48f7913065a152c3b640690e"
+  },
+  {
+    "file": "concrete_floor_worn_001_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.jpg",
+    "license": "CC0",
+    "sha256": "3b782137e34d63fd59b2e92b4e27b2ee4d082caf9dd23f00dc7ab4da5513daef"
+  },
+  {
+    "file": "cardboard_normal.jpg",
+    "source": "https://ambientcg.com/get?file=Cardboard004_2K-JPG.zip",
+    "license": "CC0",
+    "sha256": "76aeae8902da177755083e343f22ac56ab012561be0363a98291d0a849fcd20e"
+  },
+  {
+    "file": "cardboard_color.jpg",
+    "source": "https://ambientcg.com/get?file=Cardboard004_2K-JPG.zip",
+    "license": "CC0",
+    "sha256": "0904604c6692ab6eb46887cb4c452cb65ac64ef55d43846ed900460069668b53"
+  },
+  {
+    "file": "cardboard_rough.jpg",
+    "source": "https://ambientcg.com/get?file=Cardboard004_2K-JPG.zip",
+    "license": "CC0",
+    "sha256": "d821359d9591556657be2094554c7a7764cfc4eae1497c193b4cf09441d8cf78"
+  }
+]

@@ -1,0 +1,553 @@
+{
+  "version": "h2017_vendor_collision_convex_hulls_v1",
+  "urdf_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/urdf/h2017.urdf",
+  "source_sha256": {
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/urdf/h2017.urdf": "854b41b8c7b096ed5cf6c2bef0467f7c9f31430cf1b8fb4afe79ba46e1a69384",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_0_0.dae": "da3ab8641b25408e3757e2e3cc35d494675ae34f702ee035cc250d3f7f5a8fd2",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_1_0.dae": "f69356095a5d0a7088c29b5aa5759e876be977e6002b3b994012f679885e77f7",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_0.dae": "c153041280e022d17aa038bf9ad7c2603d8a3581237721c0719a3cd222f5ebcb",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_1.dae": "6de6a83f4aad580436c602d4c75f1184c11b9f0e80851f7b2a2ee3b81c0bad2f",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_2.dae": "29b09b50b45ee5171100cdee4beb24c93adc96c694c2738514699edfaf47f093",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_3_0.dae": "721eaeb9062a208f9bd56bbb149a6ce3f8c290576b472d02867140a09d06a2dd",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_4_0.dae": "9b56063bf702b4cf5348d2a216f864bb688f46dda79c0d5b1ab1bc750ea45c3e",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_4_1.dae": "57feab22ef461776b0ffd1360d53028a648d6620f0424c28d540656545ed95de",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_5_0.dae": "5134c6c5013841b1be436c27462b8bee35cc851d90c2ac5f9f16c9f166cc04da",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_6_0.dae": "90987239b8ef4cdfaaeaf024942063fb5f70dd0e203842220e3d5d8167ab2272"
+  },
+  "components": [
+    {
+      "name": "base_link/collision_0",
+      "link": "base_link",
+      "link_index": 0,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.12399400329589844,
+          -0.12399400329589844,
+          0.0
+        ],
+        [
+          0.12399400329589844,
+          0.12399400329589844,
+          0.22130000305175782
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.244025490661243,
+      "plane_key": "component_00_planes",
+      "plane_count": 1352,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_0_0.dae",
+      "mesh_sha256": "da3ab8641b25408e3757e2e3cc35d494675ae34f702ee035cc250d3f7f5a8fd2",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_1/collision_0",
+      "link": "link_1",
+      "link_index": 1,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.10648400115966797,
+          -0.10491400146484375,
+          -0.121
+        ],
+        [
+          0.10648300170898438,
+          0.12822300720214844,
+          0.14349299621582032
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.16372059042486525,
+      "plane_key": "component_01_planes",
+      "plane_count": 5044,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_1_0.dae",
+      "mesh_sha256": "f69356095a5d0a7088c29b5aa5759e876be977e6002b3b994012f679885e77f7",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_2/collision_0",
+      "link": "link_2",
+      "link_index": 2,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.10559500122070313,
+          -0.10648699951171875,
+          0.12032199859619142
+        ],
+        [
+          0.13749899291992188,
+          0.10648100280761719,
+          0.40368798828125
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.40443938511117683,
+      "plane_key": "component_02_planes",
+      "plane_count": 4750,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_0.dae",
+      "mesh_sha256": "c153041280e022d17aa038bf9ad7c2603d8a3581237721c0719a3cd222f5ebcb",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_2/collision_1",
+      "link": "link_2",
+      "link_index": 2,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          0.138,
+          -0.08283261108398438,
+          0.14238999938964844
+        ],
+        [
+          0.7427000122070313,
+          0.08283280181884765,
+          0.30805499267578124
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.8014919493453975,
+      "plane_key": "component_03_planes",
+      "plane_count": 1154,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_1.dae",
+      "mesh_sha256": "6de6a83f4aad580436c602d4c75f1184c11b9f0e80851f7b2a2ee3b81c0bad2f",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_2/collision_2",
+      "link": "link_2",
+      "link_index": 2,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          0.7432000122070312,
+          -0.08101371002197266,
+          0.12952299499511719
+        ],
+        [
+          0.9253200073242188,
+          0.08101899719238281,
+          0.3548789978027344
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.9609509164666787,
+      "plane_key": "component_04_planes",
+      "plane_count": 3206,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_2_2.dae",
+      "mesh_sha256": "29b09b50b45ee5171100cdee4beb24c93adc96c694c2738514699edfaf47f093",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_3/collision_0",
+      "link": "link_3",
+      "link_index": 3,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.07650129699707031,
+          -0.0820000991821289,
+          -0.06915699768066406
+        ],
+        [
+          0.07650170135498047,
+          0.11101999664306642,
+          0.1277229995727539
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.14869475952246095,
+      "plane_key": "component_05_planes",
+      "plane_count": 2636,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_3_0.dae",
+      "mesh_sha256": "721eaeb9062a208f9bd56bbb149a6ce3f8c290576b472d02867140a09d06a2dd",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_4/collision_0",
+      "link": "link_4",
+      "link_index": 4,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.06549859619140626,
+          -0.06547599792480469,
+          -0.65
+        ],
+        [
+          0.06549340057373047,
+          0.26352099609375,
+          -0.0874999008178711
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.6532440355914969,
+      "plane_key": "component_06_planes",
+      "plane_count": 1254,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_4_0.dae",
+      "mesh_sha256": "9b56063bf702b4cf5348d2a216f864bb688f46dda79c0d5b1ab1bc750ea45c3e",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_4/collision_1",
+      "link": "link_4",
+      "link_index": 4,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.07128511047363281,
+          0.11602300262451172,
+          -0.0871999969482422
+        ],
+        [
+          0.07129039764404298,
+          0.3090119934082031,
+          0.06918000030517578
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.30947160078340585,
+      "plane_key": "component_07_planes",
+      "plane_count": 2812,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_4_1.dae",
+      "mesh_sha256": "57feab22ef461776b0ffd1360d53028a648d6620f0424c28d540656545ed95de",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_5/collision_0",
+      "link": "link_5",
+      "link_index": 5,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.0655019989013672,
+          -0.0655000991821289,
+          -0.05244829940795898
+        ],
+        [
+          0.06548359680175782,
+          0.1162699966430664,
+          0.11402300262451172
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.13131468188577644,
+      "plane_key": "component_08_planes",
+      "plane_count": 2606,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_5_0.dae",
+      "mesh_sha256": "5134c6c5013841b1be436c27462b8bee35cc851d90c2ac5f9f16c9f166cc04da",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    {
+      "name": "link_6/collision_0",
+      "link": "link_6",
+      "link_index": 6,
+      "collision_origin": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "local_bounds_m": [
+        [
+          -0.04548109817504883,
+          -0.04545869827270508,
+          -0.05949990081787109
+        ],
+        [
+          0.045481201171875,
+          0.04550370025634766,
+          6.103519990574568e-08
+        ]
+      ],
+      "maximum_link_vertex_radius_m": 0.07410569863272011,
+      "plane_key": "component_09_planes",
+      "plane_count": 932,
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_collision/H2017_6_0.dae",
+      "mesh_sha256": "90987239b8ef4cdfaaeaf024942063fb5f70dd0e203842220e3d5d8167ab2272",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ]
+    }
+  ],
+  "collision_semantics": "Original commissioned vendor USD uses physics:approximation=convexHull on every collision mesh; convex hulls are conservative robot solids.",
+  "planes_file": "examples/isaac_warehouse/fixtures/h2017_collision_convex_hulls.npz",
+  "planes_sha256": "5c92eb19aaa915070b1d98a0ed40e679dbc1d7995c0b67fa3d0a4bff880f8710",
+  "generator_sha256": "b9113dfe8c4444edb67fa90df1dd979c845ec79c4325fb84cb77fa7524a20854"
+}

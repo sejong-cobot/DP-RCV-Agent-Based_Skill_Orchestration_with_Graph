@@ -1,0 +1,318 @@
+"""Unchecked simulation dispatch keeps real command/sensor boundaries, no Isaac launch."""
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from test_camera_topology import plant_class
+from test_compact_controller import adapter
+from test_step_profile import profiled_plant
+
+
+def forbidden(*args, **kwargs):
+    raise AssertionError('verification or extra capture was invoked')
+
+
+def test_none_step_records_contacts_and_encoder_overshoot_without_stopping():
+    plant, calls = profiled_plant(video=False, stream=False)
+    plant.runtime_verification = 'none'
+    plant.contacts = [{'impulse': 3.}]
+    plant.robots[0].get_joint_positions = lambda: np.full(6, 99.)
+    plant.step(48)
+    assert plant.tick == 48
+    assert len([x for x in calls if x[0] == 'physics']) == 48
+    assert not any(x[0] == 'render' for x in calls)
+    assert plant.contacts == [{'impulse': 3.}]
+
+
+def test_default_step_still_stops_on_contact():
+    plant, _ = profiled_plant(video=False, stream=False)
+    plant.contacts = [{'impulse': 3.}]
+    with pytest.raises(RuntimeError, match='contact'):
+        plant.step(48)
+    assert plant.tick == 1
+
+
+def test_none_native_dispatch_preserves_all_q_qd_despite_hash_start_limits_and_vacuum(tmp_path):
+    from curobo_v2.trajectory_packet import encode_packet_unchecked
+    points = np.array([[6.4, -.8, -1.1, 0., -.6, 0.],
+                       [6.41, -.81, -1.1, 0., -.6, 0.],
+                       [6.42, -.82, -1.1, 0., -.6, 0.]])
+    rates = np.full_like(points, .3)
+    data = dict(positions=points, velocities=rates,
+                accelerations=np.full_like(points, 99.), jerks=np.full_like(points, 999.))
+    packet = encode_packet_unchecked(data, start_q=np.zeros(6), plan_id='direct-test')
+    packet['array_sha256'] = {'positions': 'deliberately stale audit'}
+    plant, commands = adapter(tmp_path, {'positions': points}, 0, feedforward=True)
+    plant.runtime_verification = 'none'
+    plant.kin.velocity = np.full(6, .01)
+    plant.gravity_model.effort[:] = .001
+    plant.evaluator_state = forbidden
+    plant._stop_joint_motion = forbidden
+    result = plant.handle({'op': 'trajectory', 'curobo_v2': packet, 'require_vacuum': True})
+    expected = np.stack([q + plant.gravity_model.holding_torque(q) / 80000 for q in points])
+    np.testing.assert_allclose(commands[:3], expected, rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(plant.velocity_commands[:3], rates)
+    np.testing.assert_array_equal(plant.velocity_commands[-1], np.zeros(6))
+    assert plant.tick == 3  # no seal guard or 72-step endpoint settle
+    assert result['vacuum_ok'] is False
+    assert set(result) == {'joint_positions', 'joint_velocities', 'vacuum_ok'}
+    receipt = json.loads((tmp_path / 'motion_audit.jsonl').read_text())
+    assert receipt['runtime_verification'] == 'none' and receipt['checks_run'] == []
+    assert receipt['steps_executed'] == 3
+    assert 'trajectory_positions_sha256' not in receipt
+
+
+def test_none_gravity_keeps_arithmetic_but_not_software_effort_or_target_gate():
+    from robot_control import CalibratedGravity
+    model = CalibratedGravity()
+    q = np.array([7., -.8, -1.1, 0., -.6, 0.])
+    model.effort[:] = .001
+    expected = q + model.holding_torque(q) / 80000
+    with pytest.raises(RuntimeError):
+        model.drive_target(q)
+    np.testing.assert_allclose(model.drive_target(q, verify=False), expected, atol=1e-12)
+    np.testing.assert_allclose(model.drive_targets([q], verify=False)[0], expected, atol=1e-12)
+
+
+def test_none_sensors_capture_once_without_steps_freshness_or_contract_gate(tmp_path, monkeypatch):
+    import unchecked_plant
+    calls = []
+    monkeypatch.setattr(unchecked_plant, 'render_sensor_pair_once',
+                        lambda: calls.append('paired_render_completed'), raising=False)
+    cls = plant_class(validate_observation=forbidden)
+    plant = cls.__new__(cls)
+    plant.runtime_verification = 'none'
+    plant.active, plant.tick, plant.output = 0, 17, tmp_path
+    plant.bases = [np.array([1., 2., .85])]
+    plant.robots = [SimpleNamespace(get_joint_positions=lambda: np.arange(6.),
+                                   get_joint_velocities=lambda: np.zeros(6))]
+    plant.vacuum_ok = lambda: False
+    rgb, depth = np.zeros((2, 2, 3), np.uint8), np.zeros((2, 2), np.float32)
+    def capture():
+        calls.append('capture')
+        return {name: dict(rgb=rgb, depth=depth, intrinsics=np.eye(3), camera_to_world=np.eye(4))
+                for name in ('source', 'target')}
+    plant.rigs = [SimpleNamespace(capture=capture)]
+    plant.world = SimpleNamespace(current_time=17 / 240,
+                                  render=lambda: calls.append('render'))
+    plant.set_render_products = lambda **kw: calls.append(kw)
+    plant.step = plant.native_frame_tags = plant.evaluator_state = forbidden
+    result = plant.sensors()
+    assert calls == [{'sensor_station': 0}, 'paired_render_completed', 'capture', {}]
+    assert result['cameras']['source']['rgb'] is rgb
+    assert result['cameras']['target']['depth'] is depth
+    np.testing.assert_array_equal(result['cameras']['source']['camera_to_base'][:3, 3], [-1., -2., -.85])
+    assert result['timestamp_s'] == 17 / 240
+    assert not plant.capture_requested
+    assert set(result) == {'cameras', 'joint_positions', 'joint_velocities', 'vacuum_ok', 'timestamp_s'}
+    receipt = json.loads((tmp_path / 'sensor_captures.jsonl').read_text())
+    assert receipt['freshness_checked'] is False and receipt['capture_count'] == 1
+
+
+def test_none_sensor_render_completes_once_without_advancing_time(monkeypatch):
+    import sys
+    import unchecked_plant
+    calls = []
+    monkeypatch.setitem(sys.modules, 'omni.replicator.core',
+        SimpleNamespace(orchestrator=SimpleNamespace(step=lambda **kw: calls.append(kw))))
+    assert hasattr(unchecked_plant, 'render_sensor_pair_once')
+    unchecked_plant.render_sensor_pair_once()
+    assert calls == [dict(rt_subframes=1, delta_time=0., pause_timeline=False, wait_for_render=True)]
+
+
+def test_none_sensor_completion_error_cleans_up_without_capture_or_retry(monkeypatch):
+    import unchecked_plant
+    calls = []
+    def fail_render():
+        calls.append('render')
+        raise RuntimeError('Native producer failed')
+    monkeypatch.setattr(unchecked_plant, 'render_sensor_pair_once', fail_render, raising=False)
+    plant = SimpleNamespace(active=0, rigs=[SimpleNamespace(capture=forbidden)],
+        set_render_products=lambda **kw: calls.append(kw), capture_requested=False,
+        world=SimpleNamespace(render=lambda: calls.append('old_render')))
+    with pytest.raises(RuntimeError, match='Native producer failed'):
+        unchecked_plant.sensors_once(plant)
+    assert calls == [{'sensor_station':0}, 'render', {}]
+    assert not plant.capture_requested
+
+
+def test_none_zivid_initialization_sets_actual_optics_without_calibration_audit():
+    from zivid_sensor import ZividXL250
+    calls = []
+    native = SimpleNamespace(set_clipping_range=lambda *args: calls.append(('clip', args)))
+    sensor = SimpleNamespace(initialize=lambda: calls.append('init'),
+                             set_aperture=lambda value: calls.append(('aperture', value)),
+                             get_camera_sensor=lambda: native)
+    camera = SimpleNamespace(runtime_verification='none', prim=sensor, camera=sensor,
+                             projector=sensor, _audit_effective_calibration=forbidden)
+    ZividXL250.initialize(camera)
+    assert calls.count('init') == 3
+    assert ('aperture', 3.) in calls and ('aperture', 0.) in calls
+    assert camera.calibration_audit['checked'] is False
+
+
+def test_none_background_stream_does_not_wait_for_stale_product(monkeypatch, tmp_path):
+    import camera_stream
+    from test_camera_stream import streaming_plant
+    plant, _, captures, steps, renders, published = streaming_plant(tmp_path, stale_projector=True)
+    plant.runtime_verification = 'none'
+    monkeypatch.setattr(camera_stream, 'capture_freshness', forbidden)
+    monkeypatch.setattr(camera_stream, 'validate_observation', forbidden)
+    plant.configure_tracking_stream('selected')
+    plant.step(160)
+    assert len(steps) == 160 and len(renders) == 10
+    assert captures == [16, 144] and len(published) == 2
+    assert plant.tracking_stream_stats['unchecked_captures'] == 2
+    assert plant.tracking_stream_stats['fresh_captures'] == 0
+
+
+def test_none_prepared_casing_does_not_read_hash_or_reconvert_source(tmp_path, monkeypatch):
+    import zivid_sensor
+    target = tmp_path / 'zivid3_xl250_casing.usdc'
+    target.write_bytes(b'prepared asset sentinel')
+    monkeypatch.setattr(zivid_sensor.hashlib, 'sha256', forbidden)
+    assert zivid_sensor.prepare_casing_asset(tmp_path, verify=False) == target
+
+
+@pytest.mark.parametrize('closed,expected', [(True, 1.), (False, -1.)])
+def test_none_vacuum_keeps_real_physical_command_and_ticks_without_seal_decision(tmp_path, closed, expected):
+    points = np.array([[0., -.8, -1.1, 0., -.6, 0.]])
+    plant, _ = adapter(tmp_path, {'positions': points}, 0)
+    plant.runtime_verification = 'none'
+    commands = []
+    plant.grippers = [SimpleNamespace(apply_gripper_action=commands.append)]
+    plant.evaluator_state = forbidden
+    result = plant.handle({'op': 'vacuum', 'closed': closed})
+    assert commands == [[expected]] and plant.tick == 100
+    assert result['vacuum_ok'] is False
+
+
+@pytest.mark.parametrize('noise', [False, True])
+def test_none_sensor_arrays_and_noise_rng_are_identical_without_hashing(monkeypatch, noise):
+    import sys
+    import zivid_sensor
+    from test_calibrated_unprojection import lens
+    class Frame:
+        def __init__(self, rgb, xyz):
+            self.rgb, self.xyz = rgb, xyz
+        def get_data_rgb(self, clone=False):
+            return self.rgb.copy() if clone else self.rgb
+        def get_data_xyz(self):
+            return self.xyz
+    monkeypatch.setitem(sys.modules, 'isaacsim.zivid.frame', SimpleNamespace(Frame=Frame))
+    monkeypatch.setitem(sys.modules, 'isaacsim.zivid.camera._impl.zivid_camera_impl',
+        SimpleNamespace(_points_visible=lambda xyz, projector, calibration:
+                        np.isfinite(xyz).all(axis=-1) & (xyz[..., 2] < 3.8)))
+    model = lens((7, 7))
+    depth = np.linspace(1.3, 4.2, 49, dtype=np.float32).reshape(7, 7)
+    depth[0, :5] = [np.nan, np.inf, -np.inf, 0., -1.]
+    rgb = np.arange(147, dtype=np.uint8).reshape(7, 7, 3)
+    reads = []
+    def read_depth():
+        reads.append('depth')
+        return depth
+    native = SimpleNamespace(get_data_depth=read_depth, get_lens_model=lambda: model,
+                             get_data_rgb=lambda: rgb)
+    def camera(mode):
+        return SimpleNamespace(camera=native, projector=native, calibration=None,
+            resolution=7, strict_range=True, rng=np.random.default_rng(14),
+            intrinsics=model.camera_matrix.to_array(), camera_to_world=np.eye(4),
+            runtime_verification=mode)
+    legacy, direct = camera('full'), camera('none')
+    expected = zivid_sensor.ZividXL250.capture(legacy, add_noise=noise)
+    monkeypatch.setattr(zivid_sensor.hashlib, 'sha256', forbidden)
+    actual = zivid_sensor.ZividXL250.capture(direct, add_noise=noise)
+    assert reads == ['depth'] * 4  # one camera and one projector read per capture
+    for key in expected:
+        assert actual[key].tobytes() == expected[key].tobytes()
+    assert direct.rng.bit_generator.state == legacy.rng.bit_generator.state
+    assert direct.last_diagnostics['quality_diagnostics_checked'] is False
+    assert not any('sha256' in key for key in direct.last_diagnostics)
+
+
+def test_none_lift_geometry_is_computed_without_stroke_or_load_approval():
+    from lift100 import lift100_configuration
+    cfg = lift100_configuration(extension_m=1.2, payload_mass_kg=25., verify=False)
+    assert cfg['world_from_robot_base'][2][3] == pytest.approx(1.93)
+    assert cfg['load_budget']['known_load_kg'] == pytest.approx(102.533)
+    assert cfg['configuration_checked'] is False
+
+
+def test_none_startup_home_uses_one_solve_without_success_pose_or_branch_gate(monkeypatch):
+    import initial_posture
+    import scipy.optimize
+    calls = []
+    q = np.full(6, .6)  # Deliberately wrong mirrored branch and HOME pose.
+    monkeypatch.setattr(scipy.optimize, 'least_squares', lambda *a, **kw:
+        calls.append((a, kw)) or SimpleNamespace(x=q, success=False, nfev=1))
+    kin = SimpleNamespace(lower=np.full(6, -3.), upper=np.full(6, 3.),
+                          fk=lambda q: np.eye(4), solve=forbidden)
+    monkeypatch.setattr(initial_posture, 'endpoint_ik', forbidden)
+    actual, receipt = initial_posture.commissioned_home_joints(
+        kin, [.5, 0., .894], 'mirrored', verify=False)
+    np.testing.assert_array_equal(actual, q)
+    assert len(calls) == 1 and receipt['checks_run'] == []
+
+
+def test_none_contact_callback_records_physics_without_cup_pose_classification():
+    cls = plant_class(PhysicsSchemaTools=SimpleNamespace(intToSdfPath=lambda path: path))
+    plant = cls.__new__(cls)
+    plant.runtime_verification = 'none'
+    plant.kin = SimpleNamespace(fk=forbidden)
+    plant.robots = [SimpleNamespace(get_joint_positions=lambda: np.zeros(6))]
+    plant.tick, plant.contacts = 5, []
+    header = SimpleNamespace(actor0='/World/Stations/H1/Robot/link_6',
+        actor1='/World/Stations/H1/Cartons/Box0', contact_data_offset=0, num_contact_data=1)
+    plant.audit_contact([header], [SimpleNamespace(impulse=np.array([0., 0., .7]),
+                                                   position=np.array([1., 2., 3.]))])
+    assert plant.contacts == [{'time': 5 / 240, 'bodies': [header.actor0, header.actor1],
+                               'impulse_Ns': .7, 'classification': None,
+                               'classification_performed': False,
+                               'contact_points_world_m': [[1., 2., 3.]],
+                               'measured_joint_positions': {'H1': [0.] * 6}}]
+
+
+@pytest.mark.parametrize('extension', [.12, .3])
+def test_none_constructor_reaches_native_scene_without_lift_footprint_or_datum_gate(
+        tmp_path, monkeypatch, extension):
+    import sys
+    from copy import deepcopy
+    from pathlib import Path
+    from camera_topology import station_camera_indices
+    class NativeConstructionReached(Exception):
+        pass
+    def world(**kwargs):
+        raise NativeConstructionReached()
+    monkeypatch.setitem(sys.modules, 'lift100_scene', SimpleNamespace(
+        build_lift100=forbidden, bundled_lift100_asset=forbidden))
+    cls = plant_class(Path=Path, deepcopy=deepcopy, station_camera_indices=station_camera_indices,
+                      Kinematics=lambda: None, CalibratedGravity=lambda: None, World=world)
+    plant = cls.__new__(cls)
+    asset = tmp_path / 'actual_asset.usda'
+    asset.write_text('#usda 1.0\n')
+    layout = {'station_index': 0, 'cartons': [{'mass_kg': 3.}],
+              'pallet_parts_world': [{'name': 'overlap', 'center_world_m': [1.75, 1.8, .1],
+                                      'size_m': [.8, 1.2, .2]}]}
+    with pytest.raises(NativeConstructionReached):
+        plant.__init__(None, tmp_path, lift100=True, lift100_extension_m=extension,
+                       lift100_visual_asset=asset, source_layout=layout, runtime_verification='none')
+    assert plant.lift100_metadata['pallet_clearance']['checked'] is False
+    with pytest.raises(ValueError):
+        plant.__init__(None, tmp_path, lift100=True, lift100_extension_m=extension,
+                       lift100_visual_asset=asset, source_layout=layout)
+
+
+def test_none_camera_setup_does_not_require_installation_envelope_approval(monkeypatch):
+    import zivid_sensor
+    from test_zivid_geometry import NominalCamera
+    monkeypatch.setattr(zivid_sensor, 'enable_zivid_extension', lambda *args: {})
+    monkeypatch.setattr(zivid_sensor, 'ZividXL250', NominalCamera)
+    rig = zivid_sensor.ZividRig('low', [0., 0., 0.], camera_mount='overhead',
+        camera_height_m=1.2, observation_top_z_m=.9, runtime_verification='none')
+    assert len(rig.cameras) == 2
+    for camera in rig.cameras.values():
+        assert camera.camera_to_world[2, 3] == 1.2
+    with pytest.raises(ValueError):
+        zivid_sensor.ZividRig('low', [0., 0., 0.], camera_height_m=1.2)

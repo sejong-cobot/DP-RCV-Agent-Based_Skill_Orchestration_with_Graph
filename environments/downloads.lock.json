@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "repositories": [
+    {
+      "repo_id": "facebook/sam3",
+      "repo_type": "model",
+      "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+      "group": "models",
+      "files": [
+        {
+          "binding": "SAM3_CHECKPOINT",
+          "relative_path": "",
+          "sha256": "9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e",
+          "bytes": 3450062241,
+          "path": "sam3.pt"
+        }
+      ]
+    },
+    {
+      "repo_id": "adithyamurali/GraspGenModels",
+      "repo_type": "model",
+      "revision": "ec1ccbb5eec0680db669246ac312a3636f16ee43",
+      "group": "models",
+      "files": [
+        {
+          "binding": "GRASPGEN_MODEL_ROOT",
+          "relative_path": "graspgen_single_suction_cup_30mm.yml",
+          "sha256": "9b47604119188f6de12ba1d30bdb2c5b26af8c6a2de69356861c0b916132859f",
+          "bytes": 4921,
+          "path": "checkpoints/graspgen_single_suction_cup_30mm.yml"
+        },
+        {
+          "binding": "GRASPGEN_MODEL_ROOT",
+          "relative_path": "graspgen_single_suction_cup_30mm_gen.pth",
+          "sha256": "e7ce37894bd4473545088bd1522a2b6917d220ebec45f47a156ffb38e3c4cade",
+          "bytes": 907408223,
+          "path": "checkpoints/graspgen_single_suction_cup_30mm_gen.pth"
+        },
+        {
+          "binding": "GRASPGEN_MODEL_ROOT",
+          "relative_path": "graspgen_single_suction_cup_30mm_dis.pth",
+          "sha256": "552f270447ef50d964ae9315ab4da9f6342f0b9eef8f6c0a28e646ac5b1f0ba5",
+          "bytes": 165854222,
+          "path": "checkpoints/graspgen_single_suction_cup_30mm_dis.pth"
+        }
+      ]
+    },
+    {
+      "repo_id": "kimyg119/graspgen-sixcup-h2017-v1",
+      "repo_type": "model",
+      "revision": "93ca7cee2b201819aa08e002d8d773f539196598",
+      "group": "models",
+      "files": [
+        {
+          "binding": "GRASPGEN_TRAINING_RUN",
+          "relative_path": "generator/best.pth",
+          "sha256": "6638ecadd4e9f950004aab05d4f103faa2bbff77f37a9253209564d28b6fbc21",
+          "bytes": 302446324,
+          "path": "generator/best.pth"
+        },
+        {
+          "binding": "GRASPGEN_TRAINING_RUN",
+          "relative_path": "discriminator/best.pth",
+          "sha256": "1b5e04808baf7a546b080b9ce1a2a61e0ba12c0aff54a60c5e401f512f48fd5b",
+          "bytes": 158448349,
+          "path": "discriminator/best.pth"
+        },
+        {
+          "binding": "GRASPGEN_TRAINING_RUN",
+          "relative_path": "protocol.json",
+          "sha256": "8d6715690cbc48a6b2fb549ba4ceb70d142abb499616fa741ecdf74ed6b66340",
+          "bytes": 10947,
+          "path": "protocol.json"
+        },
+        {
+          "binding": "GRASPGEN_TRAINING_RUN",
+          "relative_path": "training_complete.json",
+          "sha256": "ad31dc3a7f65fdc864a5f1c3277dddcec89e10c60746165f249a73815e968e6c",
+          "bytes": 49050,
+          "path": "training_complete.json"
+        },
+        {
+          "binding": "GRASPGEN_TRAINING_RUN",
+          "relative_path": "validation_release_decision.json",
+          "sha256": "e706b722a2a5ec51209472384f486107fbc1c1590389224bc93ffd4b72d7b382",
+          "bytes": 3000,
+          "path": "validation_release_decision.json"
+        }
+      ]
+    }
+  ],
+  "direct_files": [
+    {
+      "binding": "FOUNDATIONPOSE_MODEL_ROOT",
+      "relative_path": "2024-01-11-20-02-45/model_best.pth",
+      "sha256": "81924d384bf5c26c646ee4783104982ae3d1e049c181c36641b6a7aeae494c26",
+      "bytes": 190229389,
+      "gdrive_id": "1Zdjnkn4EHOI5_k08apofwRgTjWpai4E4",
+      "group": "models"
+    },
+    {
+      "binding": "FOUNDATIONPOSE_MODEL_ROOT",
+      "relative_path": "2024-01-11-20-02-45/config.yml",
+      "sha256": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f",
+      "bytes": 778,
+      "gdrive_id": "1kQkQG-q_VvLRozv30hyeLB7P_jiEEqiE",
+      "group": "models"
+    },
+    {
+      "binding": "FOUNDATIONPOSE_MODEL_ROOT",
+      "relative_path": "2023-10-28-18-33-37/model_best.pth",
+      "sha256": "774700586ddc435d408fc01c9809c43e151232936369dfbea0f0f964ba471d60",
+      "bytes": 68220109,
+      "gdrive_id": "1E9FPB5WFIBMLrOJqZLpoVOK4Mjzrrxhv",
+      "group": "models"
+    },
+    {
+      "binding": "FOUNDATIONPOSE_MODEL_ROOT",
+      "relative_path": "2023-10-28-18-33-37/config.yml",
+      "sha256": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686",
+      "bytes": 708,
+      "gdrive_id": "1477-st1s1TxXN6oqfM5ZnsQwd8BCzVg1",
+      "group": "models"
+    }
+  ],
+  "local_files": [
+    {
+      "path": "assets/RUNTIME_ASSET_ROOT/examples/isaac_warehouse/fixtures/h2017_collision_convex_hulls.npz",
+      "binding": "RUNTIME_ASSET_ROOT",
+      "relative_path": "examples/isaac_warehouse/fixtures/h2017_collision_convex_hulls.npz",
+      "bytes": 752682,
+      "sha256": "5c92eb19aaa915070b1d98a0ed40e679dbc1d7995c0b67fa3d0a4bff880f8710",
+      "group": "assets"
+    },
+    {
+      "path": "assets/RUNTIME_ASSET_ROOT/assets/lift100/lift100_stationary.usda",
+      "binding": "RUNTIME_ASSET_ROOT",
+      "relative_path": "assets/lift100/lift100_stationary.usda",
+      "bytes": 4447015,
+      "sha256": "ad18085be56783aa5772e36387223d7336c9ffee401c128ed59dbc7b6ed59c4d",
+      "group": "assets"
+    },
+    {
+      "path": "assets/SOURCE_SCENARIO/scenario.json",
+      "binding": "SOURCE_SCENARIO",
+      "relative_path": "",
+      "bytes": 25487,
+      "sha256": "dfdeea7de3eeb9583e9baf91194d1171e5f17f187f6690512641eaee4b476e0e",
+      "group": "assets"
+    },
+    {
+      "path": "assets/H2017_ROBOT_USD/h2017_six_cup_pbr.usdc",
+      "binding": "H2017_ROBOT_USD",
+      "relative_path": "",
+      "bytes": 6293939,
+      "sha256": "fce67be30d71202343f62c1987d9bcf8e63518b4cfb829560b9f940e4077460f",
+      "group": "assets"
+    },
+    {
+      "path": "assets/A0912_ROBOT_USD/a0912_stationary.usdc",
+      "binding": "A0912_ROBOT_USD",
+      "relative_path": "",
+      "bytes": 6478707,
+      "sha256": "11bbba92ced878410c1ac65ecde52a8bc7f94efdbd19f30aa9d1af064655f556",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/LICENSE.txt",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "LICENSE.txt",
+      "bytes": 192,
+      "sha256": "33c93fc7b69711f0e7606732e60caf1d7e9d99be52253c70aaa90b52ee8e4b26",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/cardboard_color.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "cardboard_color.jpg",
+      "bytes": 5176501,
+      "sha256": "0904604c6692ab6eb46887cb4c452cb65ac64ef55d43846ed900460069668b53",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/cardboard_normal.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "cardboard_normal.jpg",
+      "bytes": 5995598,
+      "sha256": "76aeae8902da177755083e343f22ac56ab012561be0363a98291d0a849fcd20e",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/cardboard_rough.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "cardboard_rough.jpg",
+      "bytes": 2598344,
+      "sha256": "d821359d9591556657be2094554c7a7764cfc4eae1497c193b4cf09441d8cf78",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/carton_0.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "carton_0.jpg",
+      "bytes": 298915,
+      "sha256": "a0d1956fa42a02e41b87c096c5f20ff3825522be1634234e8ab6495f20cc593d",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/carton_1.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "carton_1.jpg",
+      "bytes": 299063,
+      "sha256": "e3d260ac9bb00e2a04e3d4cdd8270afbccc3e8634ba73e5cd31981cc3df14841",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/carton_2.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "carton_2.jpg",
+      "bytes": 299130,
+      "sha256": "b0051d9d3d5e14827237858ae2932f2cf126934494d3c8150cc63dfce89a1500",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/carton_3.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "carton_3.jpg",
+      "bytes": 299565,
+      "sha256": "db77f02240bb0ba62f3dd533cd047356a44558cdf3a45626579a819f0b1bca62",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/concrete_floor_worn_001_color.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "concrete_floor_worn_001_color.jpg",
+      "bytes": 482906,
+      "sha256": "e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/concrete_floor_worn_001_normal.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "concrete_floor_worn_001_normal.jpg",
+      "bytes": 870609,
+      "sha256": "3b782137e34d63fd59b2e92b4e27b2ee4d082caf9dd23f00dc7ab4da5513daef",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/concrete_floor_worn_001_rough.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "concrete_floor_worn_001_rough.jpg",
+      "bytes": 735249,
+      "sha256": "b904992f0d75da2c41edf832bbb838622cca076f48f7913065a152c3b640690e",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/plywood_color.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "plywood_color.jpg",
+      "bytes": 4009658,
+      "sha256": "050a15a796413b91c9cd5ca026dd3c4df83746bb1103ae14ae91503577dead8c",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/plywood_normal.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "plywood_normal.jpg",
+      "bytes": 2836023,
+      "sha256": "2391dbe49aaecd6584d12731d4470bf91ba33b5c7f05c78ec5900fcae28f0310",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/plywood_rough.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "plywood_rough.jpg",
+      "bytes": 3316046,
+      "sha256": "bfd6947bca45a306f8c29add227c5eb9c7903d0cf1e72ce114483eb75305aa74",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/sources.json",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "sources.json",
+      "bytes": 2288,
+      "sha256": "97e8b44a1bac674ddff7f968c29ade98ed8d69169b635c1ce5f2883cad17ff45",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/wood_planks_color.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "wood_planks_color.jpg",
+      "bytes": 2387732,
+      "sha256": "caa1e71809521050fe0753ee7c17aa2faf32055fe53aff013415bc459dd23ea7",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/wood_planks_normal.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "wood_planks_normal.jpg",
+      "bytes": 2906326,
+      "sha256": "908d0fe05d5abd963f2e518776bbff0db9617d3ccbb09e5e8503290572caaf27",
+      "group": "assets"
+    },
+    {
+      "path": "assets/VISION_TEXTURES/wood_planks_rough.jpg",
+      "binding": "VISION_TEXTURES",
+      "relative_path": "wood_planks_rough.jpg",
+      "bytes": 1151798,
+      "sha256": "56e3bafda8dfbeb8730b10d59c7541e983cff43b5b74f58d6d2c437f2b9455a1",
+      "group": "assets"
+    },
+    {
+      "path": "assets/ZIVID_ASSET_ROOT/zivid3_xl250_casing.usdc",
+      "binding": "ZIVID_ASSET_ROOT",
+      "relative_path": "zivid3_xl250_casing.usdc",
+      "bytes": 8736358,
+      "sha256": "9843db448f00e1f7047793a7fc056f4e7380e096ed0f7ce8a4e43c2c4000a1a9",
+      "group": "assets"
+    },
+    {
+      "path": "assets/ZIVID_ASSET_ROOT/cad_manifest.json",
+      "binding": "ZIVID_ASSET_ROOT",
+      "relative_path": "cad_manifest.json",
+      "bytes": 953,
+      "sha256": "b5c5c2c670ba2611b812e543d3fbc70ca1bc9837026f4f47a8259330096b88fc",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/model_catalog.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "model_catalog.json",
+      "bytes": 772,
+      "sha256": "abe255edd3cad8172d36cece65ae81fec5b6473d45031475ddeb31533d9621ef",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/A/model_manifest.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "A/model_manifest.json",
+      "bytes": 2898,
+      "sha256": "bd7e9bd3b38d0d897a1ae36ef6efc11b9eeb748764f135c0b85febd615aa1799",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/A/carton_rgbd.ply",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "A/carton_rgbd.ply",
+      "bytes": 774554,
+      "sha256": "3b21dcc1c1e788e22c60f7ec403db6f605fa652bdfe990c09687d1522635ba74",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/B/model_manifest.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "B/model_manifest.json",
+      "bytes": 2896,
+      "sha256": "005370b80519da994affc485ef0732069916c29d9021ddfd5a984c999ab6d590",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/B/carton_rgbd.ply",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "B/carton_rgbd.ply",
+      "bytes": 442777,
+      "sha256": "62cfdf0e9d78d03accf1df88da1baaa9fa84fa62ca361ea0bfe4f1d2afba8883",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/C/model_manifest.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "C/model_manifest.json",
+      "bytes": 2893,
+      "sha256": "feba6cc6da798ac04e333b6668127a6eac3f3c2c72a06a148d7cff61c454cad0",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/C/carton_rgbd.ply",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "C/carton_rgbd.ply",
+      "bytes": 332185,
+      "sha256": "a41fa73c858c8c512f4b24f1b1fb8754a87843d196b33aeebbb66630691650c9",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/A/segmentation/evidence/schema.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "A/segmentation/evidence/schema.json",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/B/segmentation/evidence/schema.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "B/segmentation/evidence/schema.json",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c",
+      "group": "assets"
+    },
+    {
+      "path": "assets/FOUNDATIONPOSE_REFERENCE_ROOT/C/segmentation/evidence/schema.json",
+      "binding": "FOUNDATIONPOSE_REFERENCE_ROOT",
+      "relative_path": "C/segmentation/evidence/schema.json",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c",
+      "group": "assets"
+    },
+    {
+      "path": "assets/BASELINE_ROBOT_ASSETS/h2017_six_cup.usdc",
+      "binding": "BASELINE_ROBOT_ASSETS",
+      "relative_path": "h2017_six_cup.usdc",
+      "bytes": 6289758,
+      "sha256": "db88dbad90ecd2d818fd75f755e9d364b935a65fba3d9d0dccea1126e2753f26",
+      "group": "assets"
+    },
+    {
+      "path": "assets/BASELINE_ROBOT_ASSETS/validation.json",
+      "binding": "BASELINE_ROBOT_ASSETS",
+      "relative_path": "validation.json",
+      "bytes": 107,
+      "sha256": "2fb7d7032613a29f638a8289187cbeee48bf26c754946135d2f0bdb6bf8ef5e9",
+      "group": "assets"
+    },
+    {
+      "path": "assets/BASELINE_ROBOT_ASSETS/DOOSAN_LICENSE.txt",
+      "binding": "BASELINE_ROBOT_ASSETS",
+      "relative_path": "DOOSAN_LICENSE.txt",
+      "bytes": 1507,
+      "sha256": "f86b47192565a2d4f32c71a303d2116f309edd58f00f7b6261dbe577ccb4a33c",
+      "group": "assets"
+    },
+    {
+      "path": "assets/BASELINE_ROBOT_ASSETS/provenance.json",
+      "binding": "BASELINE_ROBOT_ASSETS",
+      "relative_path": "provenance.json",
+      "bytes": 609,
+      "sha256": "5b425e4ad9a167db1edde43fc3ea5f4358c4fc274f41f98ba78fe834357ed31c",
+      "group": "assets"
+    }
+  ]
+}

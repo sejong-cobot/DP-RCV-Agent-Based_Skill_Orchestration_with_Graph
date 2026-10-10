@@ -1,0 +1,366 @@
+{
+  "version": "h2017_vendor_visual_component_boxes_v1",
+  "scope": "Per-visual-component boxes enclosing all original vendor CAD vertices; not fitted collision proxies",
+  "urdf_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/urdf/h2017.urdf",
+  "source_sha256": {
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/urdf/h2017.urdf": "854b41b8c7b096ed5cf6c2bef0467f7c9f31430cf1b8fb4afe79ba46e1a69384",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_0_0.dae": "ff839331038968968241e7f9c3b21fe1bf61262b28f1f6ede3a74e4db9b5b1bb",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_1_0.dae": "da4b932234a3c5f566fa84f4e76ce0e5a81eabbcdb14a24223d0e110fd7fcb02",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_0.dae": "6ef49822b4c76c99f88dc085c56d3a10db6636eac336c2a56954f6904a5b20db",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_1.dae": "0960134274e72e1af93cf858f5fd7537ded2bbb99674f6e4f5a979e9bb0b8d52",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_2.dae": "b6e7ad3f0970a5fcfea27e2e149201330a6c9bca6aadfd0ac718e60d91e40534",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_3_0.dae": "957560328979e6baccc811324c1f56537db23e42af723c1120f22565ab0a2bf3",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_4_0.dae": "4de7574f4c965048f81daf3ea1a5c38993ec84c2be7c59809e081f4f0de51ce1",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_4_1.dae": "2123405ed2590aba21f3ac58154ec723af3011dd6443209022051b0e7b49e557",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_5_0.dae": "7bb1e5fff7727a0d11fc71c7e367fc5291caeae3f412fd8777c673dbfb936799",
+    "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_6_0.dae": "94017826d94b03fd9b114689eb7befc6dd235094f64a66213959d212ba8d1744"
+  },
+  "generator_sha256": "2bcd54609268c23185ed5b75e9f36b0dafeda630fecf5523dd5f2e93d49351f1",
+  "generator": {
+    "trimesh_version": "5.1.0",
+    "mesh_scale_applied": true,
+    "dae_scene_transforms_applied": true
+  },
+  "components": [
+    {
+      "name": "base_link/visual_0",
+      "link": "base_link",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_0_0.dae",
+      "mesh_sha256": "ff839331038968968241e7f9c3b21fe1bf61262b28f1f6ede3a74e4db9b5b1bb",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.12399400329589844,
+          -0.12399400329589844,
+          0.0
+        ],
+        [
+          0.12399400329589844,
+          0.12399400329589844,
+          0.22130000305175782
+        ]
+      ],
+      "vertex_count": 14245
+    },
+    {
+      "name": "link_1/visual_0",
+      "link": "link_1",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_1_0.dae",
+      "mesh_sha256": "da4b932234a3c5f566fa84f4e76ce0e5a81eabbcdb14a24223d0e110fd7fcb02",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.10648400115966797,
+          -0.10491400146484375,
+          -0.121
+        ],
+        [
+          0.10648300170898438,
+          0.12822300720214844,
+          0.14349299621582032
+        ]
+      ],
+      "vertex_count": 25392
+    },
+    {
+      "name": "link_2/visual_0",
+      "link": "link_2",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_0.dae",
+      "mesh_sha256": "6ef49822b4c76c99f88dc085c56d3a10db6636eac336c2a56954f6904a5b20db",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.10559500122070313,
+          -0.10648699951171875,
+          0.12032199859619142
+        ],
+        [
+          0.13749899291992188,
+          0.10648100280761719,
+          0.40368798828125
+        ]
+      ],
+      "vertex_count": 23611
+    },
+    {
+      "name": "link_2/visual_1",
+      "link": "link_2",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_1.dae",
+      "mesh_sha256": "0960134274e72e1af93cf858f5fd7537ded2bbb99674f6e4f5a979e9bb0b8d52",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          0.138,
+          -0.08283261108398438,
+          0.14238999938964844
+        ],
+        [
+          0.7427000122070313,
+          0.08283280181884765,
+          0.30805499267578124
+        ]
+      ],
+      "vertex_count": 39914
+    },
+    {
+      "name": "link_2/visual_2",
+      "link": "link_2",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_2_2.dae",
+      "mesh_sha256": "b6e7ad3f0970a5fcfea27e2e149201330a6c9bca6aadfd0ac718e60d91e40534",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          0.7432000122070312,
+          -0.08101371002197266,
+          0.12952299499511719
+        ],
+        [
+          0.9253200073242188,
+          0.08101899719238281,
+          0.3548789978027344
+        ]
+      ],
+      "vertex_count": 18559
+    },
+    {
+      "name": "link_3/visual_0",
+      "link": "link_3",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_3_0.dae",
+      "mesh_sha256": "957560328979e6baccc811324c1f56537db23e42af723c1120f22565ab0a2bf3",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.07650129699707031,
+          -0.0820000991821289,
+          -0.06915699768066406
+        ],
+        [
+          0.07650170135498047,
+          0.11101999664306642,
+          0.1277229995727539
+        ]
+      ],
+      "vertex_count": 27594
+    },
+    {
+      "name": "link_4/visual_0",
+      "link": "link_4",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_4_0.dae",
+      "mesh_sha256": "4de7574f4c965048f81daf3ea1a5c38993ec84c2be7c59809e081f4f0de51ce1",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.06549859619140626,
+          -0.06547599792480469,
+          -0.65
+        ],
+        [
+          0.06549340057373047,
+          0.26352099609375,
+          -0.0874999008178711
+        ]
+      ],
+      "vertex_count": 14358
+    },
+    {
+      "name": "link_4/visual_1",
+      "link": "link_4",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_4_1.dae",
+      "mesh_sha256": "2123405ed2590aba21f3ac58154ec723af3011dd6443209022051b0e7b49e557",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.07128511047363281,
+          0.11602300262451172,
+          -0.0871999969482422
+        ],
+        [
+          0.07129039764404298,
+          0.3090119934082031,
+          0.06918000030517578
+        ]
+      ],
+      "vertex_count": 17785
+    },
+    {
+      "name": "link_5/visual_0",
+      "link": "link_5",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_5_0.dae",
+      "mesh_sha256": "7bb1e5fff7727a0d11fc71c7e367fc5291caeae3f412fd8777c673dbfb936799",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.0655019989013672,
+          -0.0655000991821289,
+          -0.05244829940795898
+        ],
+        [
+          0.06548359680175782,
+          0.1162699966430664,
+          0.11402300262451172
+        ]
+      ],
+      "vertex_count": 36639
+    },
+    {
+      "name": "link_6/visual_0",
+      "link": "link_6",
+      "mesh_path": "examples/isaac_h2017_palletizing/vendor/doosan-robot2/dsr_description2/meshes/h2017_white/H2017_6_0.dae",
+      "mesh_sha256": "94017826d94b03fd9b114689eb7befc6dd235094f64a66213959d212ba8d1744",
+      "scale": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "visual_origin_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "visual_origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_bounds_m": [
+        [
+          -0.04548109817504883,
+          -0.04545869827270508,
+          -0.05949990081787109
+        ],
+        [
+          0.045481201171875,
+          0.04550370025634766,
+          6.103519990574568e-08
+        ]
+      ],
+      "vertex_count": 4396
+    }
+  ]
+}

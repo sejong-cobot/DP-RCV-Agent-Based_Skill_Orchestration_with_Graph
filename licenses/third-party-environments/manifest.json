@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "scope": "Selected environment/source license notices copied from the audited installations. Package inventories contain many additional dependencies; this is not a complete redistribution license review. No environment binaries or model weights are bundled.",
+  "files": [
+    {
+      "component": "IsaacLab",
+      "file": "licenses/third-party-environments/IsaacLab/LICENSE",
+      "sha256": "df351ebfa8af317bf5a9ad83df63a8b68e4f5c04b71f30767cdb27aa434eac62",
+      "source_template": "@@ISAACLAB_REPOSITORY@@/LICENSE"
+    },
+    {
+      "component": "IsaacLab",
+      "file": "licenses/third-party-environments/IsaacLab/LICENSE-mimic",
+      "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b",
+      "source_template": "@@ISAACLAB_REPOSITORY@@/LICENSE-mimic"
+    },
+    {
+      "component": "torch-2.11.0-cu128",
+      "file": "licenses/third-party-environments/torch-2.11.0-cu128/LICENSE",
+      "sha256": "a0d7abc10248a062a2f309bf12981524973f2a61aadccf4c5099d96d8c388cf4",
+      "source_template": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages/torch-2.11.0+cu128.dist-info/licenses/LICENSE"
+    },
+    {
+      "component": "torch-2.11.0-cu128",
+      "file": "licenses/third-party-environments/torch-2.11.0-cu128/NOTICE",
+      "sha256": "c2cc7bf0caec7652c2b460a8a470bea1677f241e4ab8e431df34cf17f5a9fec0",
+      "source_template": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages/torch-2.11.0+cu128.dist-info/licenses/NOTICE"
+    },
+    {
+      "component": "rl_games",
+      "file": "licenses/third-party-environments/rl_games/LICENSE",
+      "sha256": "46565837dec017dc2f8df9fbbb6904fb3e62dc9b91c9efd9bb8d0b22eacc47d5",
+      "source_template": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages/rl_games-1.6.1.dist-info/licenses/LICENSE"
+    },
+    {
+      "component": "robomimic",
+      "file": "licenses/third-party-environments/robomimic/LICENSE",
+      "sha256": "7cdbfab482b23a4d925d59ff169ab0bc5f8c97ceb0db79f9fd5bf46ef8aa1556",
+      "source_template": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages/robomimic-0.4.0.dist-info/licenses/LICENSE"
+    },
+    {
+      "component": "torch-2.10.0-cu128",
+      "file": "licenses/third-party-environments/torch-2.10.0-cu128/NOTICE",
+      "sha256": "c2cc7bf0caec7652c2b460a8a470bea1677f241e4ab8e431df34cf17f5a9fec0",
+      "source_template": "@@ENV_ROOT@@/sam3-lift100-01/lib/python3.12/site-packages/torch-2.10.0+cu128.dist-info/licenses/NOTICE"
+    },
+    {
+      "component": "torch-2.10.0-cu128",
+      "file": "licenses/third-party-environments/torch-2.10.0-cu128/LICENSE",
+      "sha256": "2e311cbf8c7646e764a54621ab15663bbfcfeb5bb94f1d634d79adfd49ae3191",
+      "source_template": "@@ENV_ROOT@@/sam3-lift100-01/lib/python3.12/site-packages/torch-2.10.0+cu128.dist-info/licenses/LICENSE"
+    },
+    {
+      "component": "zivid-isaac-sim",
+      "file": "licenses/third-party-environments/zivid-isaac-sim/NOTICE.md",
+      "sha256": "5750674c4349ca35768720ac32cfbf320164f60f3ec650779ab5236debe07056",
+      "source_template": "@@ZIVID_REPOSITORY@@/README.md#license",
+      "kind": "locally-authored-reference-not-license-copy"
+    }
+  ]
+}

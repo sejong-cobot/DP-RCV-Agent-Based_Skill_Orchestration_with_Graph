@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "description": "Lossless, presentation-only evidence from actual RGB-D inference calls.\n\nConsumer contract (schema_version=1):\n* captures.jsonl associates a capture_id/label/sensor timestamp with a frame_id,\n  four input_hashes, lossless input_npz, rgb_png and depth_png display preview.\n* modules.jsonl records each actual call's tool, capture_id, frame_id, input\n  hashes, started/finished_wall_time_s, status, parameters, result and error.\n  A result becomes displayable only at finished_wall_time_s, never at capture.\n* Arrays in a result are descriptors with artifact/key/shape/dtype/sha256.\n  artifact is a lossless NPZ; preview_png is a derived display PNG. SAM's\n  instance stack has an instances list (including empty masks). Refined top\n  components are separate module results, never substituted for raw SAM.\n* All artifact paths are relative to this recorder's output directory. Missing\n  historical events mean unavailable evidence; no inference is reconstructed.\n\nDINO \"raw\" means every detection returned by its thresholded public API before\npolicy NMS. It does not mean pre-threshold transformer logits. No simulator\nstate or object identity is read here. Input hashes match ViewRecorder's raw\ncontiguous bytes and permit a join to the delivered camera observation.\n",
+  "result_semantics": {
+    "grounding-dino.detect": "thresholded_model_detections_before_policy_nms",
+    "grounding-dino.policy_nms": "policy_iou_suppression",
+    "sam2.segment_boxes": "unrefined_sam_instance_masks",
+    "carton.refine_top_depth_components": "rgbd_refined_top_components",
+    "geometry.mask_to_world_points": "observed_masked_depth_points_in_base_frame",
+    "carton.measure_visible_top": "measured_visible_top_geometry",
+    "foundationpose.register": "foundationpose_with_observed_depth_refinement",
+    "carton.acceptance": "accepted_carton_candidates_and_rejection_reasons"
+  },
+  "depth_preview_range_m": [
+    0.0,
+    4.0
+  ],
+  "wall_clock": "Unix seconds from time.time; same clock as dag/video records",
+  "capture_clock": "delivered policy observation timestamp_s"
+}

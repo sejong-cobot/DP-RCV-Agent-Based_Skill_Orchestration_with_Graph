@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "syntax": "@@TOKEN@@",
+  "scope": "Supplemental optional environment/build bindings; merge with manifests/path-tokens.json. No original host paths.",
+  "tokens": {
+    "ENV_ROOT": {
+      "kind": "directory",
+      "default": "${DATA_ROOT}/envs",
+      "description": "Conventional environment parent for lock path templates; runtime executable bindings may point elsewhere.",
+      "required_by_source": false
+    },
+    "PERCEPTION_ENV": {
+      "kind": "python_environment",
+      "default": "${ENV_ROOT}/perception",
+      "description": "Inherited perception package layer; not a separate task process.",
+      "required_by_source": false
+    },
+    "ISAACLAB_REPOSITORY": {
+      "kind": "git_repository",
+      "default": "${DATA_ROOT}/vendor/IsaacLab",
+      "description": "Pinned editable sources inherited by base Isaac environment.",
+      "required_by_source": false
+    },
+    "PYTORCH3D_REPOSITORY": {
+      "kind": "git_repository",
+      "default": "${DATA_ROOT}/vendor/pytorch3d",
+      "description": "Pinned FoundationPose native extension build source.",
+      "required_by_source": false
+    },
+    "NVDIFFRAST_REPOSITORY": {
+      "kind": "git_repository",
+      "default": "${DATA_ROOT}/vendor/nvdiffrast",
+      "description": "Pinned FoundationPose native extension build source.",
+      "required_by_source": false
+    },
+    "FOUNDATIONPOSE_MODEL_ROOT": {
+      "kind": "directory",
+      "default": "${DATA_ROOT}/models/foundationpose",
+      "description": "Official refiner/scorer model directories; FoundationPose checkout weights points here.",
+      "required_by_source": false
+    },
+    "ROS_PREFIX": {
+      "kind": "directory",
+      "default": "/opt/ros/jazzy",
+      "description": "Observed ROS package path; visible freezes include it, without asserting every package is used.",
+      "required_by_source": false
+    }
+  }
+}

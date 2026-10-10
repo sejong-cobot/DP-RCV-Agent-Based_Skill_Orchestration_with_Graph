@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "kind": "external-model-file-lock",
+  "files": [
+    {
+      "path": "@@SAM3_CHECKPOINT@@",
+      "role": "sam3_checkpoint",
+      "bytes": 3450062241,
+      "sha256": "9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_MODEL_ROOT@@/2024-01-11-20-02-45/model_best.pth",
+      "role": "foundationpose_official_weight_or_config",
+      "bytes": 190229389,
+      "sha256": "81924d384bf5c26c646ee4783104982ae3d1e049c181c36641b6a7aeae494c26"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_MODEL_ROOT@@/2024-01-11-20-02-45/config.yml",
+      "role": "foundationpose_official_weight_or_config",
+      "bytes": 778,
+      "sha256": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_MODEL_ROOT@@/2023-10-28-18-33-37/model_best.pth",
+      "role": "foundationpose_official_weight_or_config",
+      "bytes": 68220109,
+      "sha256": "774700586ddc435d408fc01c9809c43e151232936369dfbea0f0f964ba471d60"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_MODEL_ROOT@@/2023-10-28-18-33-37/config.yml",
+      "role": "foundationpose_official_weight_or_config",
+      "bytes": 708,
+      "sha256": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686"
+    },
+    {
+      "path": "@@GRASPGEN_MODEL_ROOT@@/graspgen_single_suction_cup_30mm.yml",
+      "role": "graspgen_original_initialization_dependency",
+      "bytes": 4921,
+      "sha256": "9b47604119188f6de12ba1d30bdb2c5b26af8c6a2de69356861c0b916132859f",
+      "recorded_source_url": "https://huggingface.co/adithyamurali/GraspGenModels/resolve/main/checkpoints/graspgen_single_suction_cup_30mm.yml"
+    },
+    {
+      "path": "@@GRASPGEN_MODEL_ROOT@@/graspgen_single_suction_cup_30mm_gen.pth",
+      "role": "graspgen_original_initialization_dependency",
+      "bytes": 907408223,
+      "sha256": "e7ce37894bd4473545088bd1522a2b6917d220ebec45f47a156ffb38e3c4cade",
+      "recorded_source_url": "https://huggingface.co/adithyamurali/GraspGenModels/resolve/main/checkpoints/graspgen_single_suction_cup_30mm_gen.pth"
+    },
+    {
+      "path": "@@GRASPGEN_MODEL_ROOT@@/graspgen_single_suction_cup_30mm_dis.pth",
+      "role": "graspgen_original_initialization_dependency",
+      "bytes": 165854222,
+      "sha256": "552f270447ef50d964ae9315ab4da9f6342f0b9eef8f6c0a28e646ac5b1f0ba5",
+      "recorded_source_url": "https://huggingface.co/adithyamurali/GraspGenModels/resolve/main/checkpoints/graspgen_single_suction_cup_30mm_dis.pth"
+    },
+    {
+      "path": "@@GRASPGEN_TRAINING_RUN@@/generator/best.pth",
+      "role": "graspgen_selected_generator",
+      "bytes": 302446324,
+      "sha256": "6638ecadd4e9f950004aab05d4f103faa2bbff77f37a9253209564d28b6fbc21"
+    },
+    {
+      "path": "@@GRASPGEN_TRAINING_RUN@@/discriminator/best.pth",
+      "role": "graspgen_selected_discriminator",
+      "bytes": 158448349,
+      "sha256": "1b5e04808baf7a546b080b9ce1a2a61e0ba12c0aff54a60c5e401f512f48fd5b"
+    },
+    {
+      "path": "@@GRASPGEN_TRAINING_RUN@@/protocol.json",
+      "role": "graspgen_training_provenance",
+      "bytes": 10947,
+      "sha256": "8d6715690cbc48a6b2fb549ba4ceb70d142abb499616fa741ecdf74ed6b66340"
+    },
+    {
+      "path": "@@GRASPGEN_TRAINING_RUN@@/training_complete.json",
+      "role": "graspgen_training_provenance",
+      "bytes": 49050,
+      "sha256": "ad31dc3a7f65fdc864a5f1c3277dddcec89e10c60746165f249a73815e968e6c"
+    },
+    {
+      "path": "@@GRASPGEN_TRAINING_RUN@@/validation_release_decision.json",
+      "role": "graspgen_training_provenance",
+      "bytes": 3000,
+      "sha256": "e706b722a2a5ec51209472384f486107fbc1c1590389224bc93ffd4b72d7b382"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/A/carton_rgbd.ply",
+      "role": "foundationpose_carton_model",
+      "bytes": 774554,
+      "sha256": "3b21dcc1c1e788e22c60f7ec403db6f605fa652bdfe990c09687d1522635ba74"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/A/model_manifest.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2898,
+      "sha256": "bd7e9bd3b38d0d897a1ae36ef6efc11b9eeb748764f135c0b85febd615aa1799"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/A/segmentation/evidence/schema.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/B/carton_rgbd.ply",
+      "role": "foundationpose_carton_model",
+      "bytes": 442777,
+      "sha256": "62cfdf0e9d78d03accf1df88da1baaa9fa84fa62ca361ea0bfe4f1d2afba8883"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/B/model_manifest.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2896,
+      "sha256": "005370b80519da994affc485ef0732069916c29d9021ddfd5a984c999ab6d590"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/B/segmentation/evidence/schema.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/C/carton_rgbd.ply",
+      "role": "foundationpose_carton_model",
+      "bytes": 332185,
+      "sha256": "a41fa73c858c8c512f4b24f1b1fb8754a87843d196b33aeebbb66630691650c9"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/C/model_manifest.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2893,
+      "sha256": "feba6cc6da798ac04e333b6668127a6eac3f3c2c72a06a148d7cff61c454cad0"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/C/segmentation/evidence/schema.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 2131,
+      "sha256": "d9a38da7d1566b32e0955e0c7773eab0ed5299b1092e168fd714f0cb4a33a35c"
+    },
+    {
+      "path": "@@FOUNDATIONPOSE_REFERENCE_ROOT@@/model_catalog.json",
+      "role": "foundationpose_carton_model",
+      "bytes": 772,
+      "sha256": "abe255edd3cad8172d36cece65ae81fec5b6473d45031475ddeb31533d9621ef"
+    }
+  ],
+  "sam3_download": {
+    "repository_revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+    "etag": "9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e",
+    "checkpoint_sha256_matches_etag": true
+  },
+  "bundled_weights": false,
+  "hash_semantics": "Hashes identify original immutable bytes. Verify originals before producing relocated JSON; generated JSON will have different hashes.",
+  "required_closure_notes": [
+    "Selected fine-tuned GraspGen pair also requires original pretrained gen/dis beside its YAML; build_model hashes both for initialization provenance.",
+    "Fine-tuned GraspGen protocol/completion documents require relocated runtime copies and training support imports (including scikit-learn).",
+    "FoundationPose needs both official model/config pairs, its weights link, custom extensions, and the carton model catalog.",
+    "SAM3 and NVIDIA model weights must be acquired by the user under upstream access/license terms; this release contains only identity locks."
+  ]
+}

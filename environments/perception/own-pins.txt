@@ -1,0 +1,18 @@
+# Observed own-layer versions only. Source installs are specified in lock.json; no wheel hashes.
+addict==2.4.0
+blinker==1.9.0
+ConfigArgParse==1.7.1
+dash==3.4.0
+Flask==3.1.2
+itsdangerous==2.2.0
+narwhals==2.15.0
+open3d==0.19.0
+pandas==2.3.3
+plotly==6.5.2
+pyquaternion==0.9.9
+pytz==2025.2
+retrying==1.4.2
+scikit-learn==1.8.0
+threadpoolctl==3.6.0
+tzdata==2025.3
+Werkzeug==3.1.5

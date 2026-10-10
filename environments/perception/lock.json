@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "kind": "observed-distribution-lock",
+  "environment_name": "perception",
+  "python_version": "3.12.13 (main, Jul 18 2026, 17:02:19) [Clang 22.1.3 ]",
+  "environment_path_template": "@@PERCEPTION_ENV@@",
+  "python_executable_template": "@@PERCEPTION_ENV@@/bin/python",
+  "scope": "Observed versions, not wheel hashes or a resolver-generated install lock. Pth content is a relocation template; hashes identify original host bytes, not templates. Reused environments remain untouched; launcher must prepend release engine/core and bind skill registry.",
+  "own_distributions": [
+    {
+      "name": "addict",
+      "canonical_name": "addict",
+      "version": "2.4.0",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "blinker",
+      "canonical_name": "blinker",
+      "version": "1.9.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "ConfigArgParse",
+      "canonical_name": "configargparse",
+      "version": "1.7.1",
+      "requires_python": ">=3.6",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "dash",
+      "canonical_name": "dash",
+      "version": "3.4.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "Flask",
+      "canonical_name": "flask",
+      "version": "3.1.2",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "itsdangerous",
+      "canonical_name": "itsdangerous",
+      "version": "2.2.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "narwhals",
+      "canonical_name": "narwhals",
+      "version": "2.15.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "open3d",
+      "canonical_name": "open3d",
+      "version": "0.19.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_31_x86_64"
+      ]
+    },
+    {
+      "name": "pandas",
+      "canonical_name": "pandas",
+      "version": "2.3.3",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_24_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "plotly",
+      "canonical_name": "plotly",
+      "version": "6.5.2",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pyquaternion",
+      "canonical_name": "pyquaternion",
+      "version": "0.9.9",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pytz",
+      "canonical_name": "pytz",
+      "version": "2025.2",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "retrying",
+      "canonical_name": "retrying",
+      "version": "1.4.2",
+      "requires_python": ">=3.6",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "scikit-learn",
+      "canonical_name": "scikit-learn",
+      "version": "1.8.0",
+      "requires_python": ">=3.11",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "threadpoolctl",
+      "canonical_name": "threadpoolctl",
+      "version": "3.6.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "tzdata",
+      "canonical_name": "tzdata",
+      "version": "2025.3",
+      "requires_python": ">=2",
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "Werkzeug",
+      "canonical_name": "werkzeug",
+      "version": "3.1.5",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    }
+  ],
+  "own_distribution_count": 17,
+  "visible_distribution_count": 509,
+  "selected_visible_distributions": {
+    "isaacsim": "6.0.1.0",
+    "numpy": "2.5.3",
+    "pip": "26.2.1",
+    "scikit-learn": "1.8.0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "triton": "3.6.0"
+  },
+  "pth_templates": [
+    {
+      "path": "@@PERCEPTION_ENV@@/lib/python3.12/site-packages/_virtualenv.pth",
+      "content_template": "import _virtualenv",
+      "original_bytes_sha256": "69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d"
+    },
+    {
+      "path": "@@PERCEPTION_ENV@@/lib/python3.12/site-packages/h2017_dependencies.pth",
+      "content_template": "@@ROS_PREFIX@@/lib/python3.12/site-packages\n@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages\n@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages\n@@RUNTIME_ROOT@@\n@@RUNTIME_ROOT@@/gap-core/src\n",
+      "original_bytes_sha256": "b8f2b5f7e13fdb162bdab2955c5257f718493eccfa8b32bbd7f18009db53d121"
+    }
+  ],
+  "editable_module_mappings": {},
+  "metadata_only_audit_gpu_imports": []
+}

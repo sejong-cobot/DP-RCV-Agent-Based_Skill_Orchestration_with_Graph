@@ -1,0 +1,27 @@
+# Observed own-layer versions only. Source installs are specified in lock.json; no wheel hashes.
+beautifulsoup4==4.15.0
+cmake==4.4.3
+freetype-py==2.5.1
+fvcore==0.1.5.post20221221
+gdown==6.4.1
+iopath==0.1.10
+kornia==0.8.3
+kornia_rs==0.2.0
+ninja==1.13.2
+nvdiffrast==0.4.0
+portalocker==4.4.0
+pybind11==3.1.0
+pyglet==2.1.16
+PyOpenGL==3.1.10
+PyOpenGL-accelerate==3.1.10
+pyrender==0.1.45
+pytorch3d==0.7.9
+ruamel.yaml==0.19.1
+setuptools==84.0.0
+soupsieve==2.10
+tabulate==0.10.0
+termcolor==3.3.0
+transformations==2026.8.8
+typing_extensions==4.16.0
+wheel==0.48.0
+yacs==0.1.8

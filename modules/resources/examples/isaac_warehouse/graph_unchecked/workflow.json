@@ -1,0 +1,200 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "warehouse_sam3_curobov2_lift100_unchecked",
+    "description": "Forward-only command graph. No runtime verification, reobservation, correction, failure detector or recovery. Execution completion is not physical success."
+  },
+  "nodes": {
+    "select": {
+      "type": "subgraph",
+      "ref": "select_skill"
+    },
+    "pick": {
+      "type": "subgraph",
+      "ref": "pick_skill"
+    },
+    "transfer_place": {
+      "type": "subgraph",
+      "ref": "transfer_place_skill"
+    },
+    "advance": {
+      "type": "subgraph",
+      "ref": "advance_skill"
+    },
+    "finish": {
+      "type": "subgraph",
+      "ref": "finish_skill"
+    },
+    "done": {
+      "type": "end",
+      "status": "success"
+    }
+  },
+  "edges": [
+    [
+      "START",
+      "select"
+    ]
+  ],
+  "conditional_edges": {
+    "select": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "pick",
+        "done": "finish"
+      }
+    },
+    "pick": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "transfer_place"
+      }
+    },
+    "transfer_place": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "advance"
+      }
+    },
+    "advance": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "select"
+      }
+    },
+    "finish": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "done"
+      }
+    }
+  },
+  "subgraphs": {
+    "select_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "select": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.select"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "select"
+        ],
+        [
+          "select",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next",
+          "done"
+        ]
+      }
+    },
+    "pick_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "pick": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.pick"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick"
+        ],
+        [
+          "pick",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "transfer_place_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "transfer_place": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.transfer_place"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "transfer_place"
+        ],
+        [
+          "transfer_place",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "advance_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "advance": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.advance"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "advance"
+        ],
+        [
+          "advance",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "finish_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "finish": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.finish"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "finish"
+        ],
+        [
+          "finish",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    }
+  }
+}

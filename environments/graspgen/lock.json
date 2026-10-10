@@ -1,0 +1,499 @@
+{
+  "schema_version": 1,
+  "kind": "observed-distribution-lock",
+  "environment_name": "graspgen",
+  "python_version": "3.12.13 (main, Jul 18 2026, 17:02:19) [Clang 22.1.3 ]",
+  "environment_path_template": "@@ENV_ROOT@@/graspgen",
+  "python_executable_template": "@@GRASPGEN_PYTHON@@",
+  "scope": "Observed versions, not wheel hashes or a resolver-generated install lock. Pth content is a relocation template; hashes identify original host bytes, not templates. Reused environments remain untouched; launcher must prepend release engine/core and bind skill registry.",
+  "own_distributions": [
+    {
+      "name": "braceexpand",
+      "canonical_name": "braceexpand",
+      "version": "0.1.7",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "ccimport",
+      "canonical_name": "ccimport",
+      "version": "0.4.4",
+      "requires_python": ">=3.6",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "certifi",
+      "canonical_name": "certifi",
+      "version": "2026.7.22",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "charset-normalizer",
+      "canonical_name": "charset-normalizer",
+      "version": "3.5.2",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "cumm",
+      "canonical_name": "cumm",
+      "version": "0.7.11",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "diffusers",
+      "canonical_name": "diffusers",
+      "version": "0.11.1",
+      "requires_python": ">=3.7.0",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "filelock",
+      "canonical_name": "filelock",
+      "version": "4.0.10",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "fire",
+      "canonical_name": "fire",
+      "version": "0.7.1",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "huggingface-hub",
+      "canonical_name": "huggingface-hub",
+      "version": "0.25.2",
+      "requires_python": ">=3.8.0",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "idna",
+      "canonical_name": "idna",
+      "version": "3.20",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "ImageIO",
+      "canonical_name": "imageio",
+      "version": "2.38.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "importlib_metadata",
+      "canonical_name": "importlib-metadata",
+      "version": "9.0.1",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "lark",
+      "canonical_name": "lark",
+      "version": "1.3.1",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "meshcat",
+      "canonical_name": "meshcat",
+      "version": "0.3.2",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "mpmath",
+      "canonical_name": "mpmath",
+      "version": "1.3.0",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "msgpack",
+      "canonical_name": "msgpack",
+      "version": "1.2.3",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "ninja",
+      "canonical_name": "ninja",
+      "version": "1.13.2",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-manylinux_2_17_x86_64",
+        "py3-none-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "numpy",
+      "canonical_name": "numpy",
+      "version": "2.5.3",
+      "requires_python": ">=3.12",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "packaging",
+      "canonical_name": "packaging",
+      "version": "26.3",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pccm",
+      "canonical_name": "pccm",
+      "version": "0.4.16",
+      "requires_python": ">=3.6",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pillow",
+      "canonical_name": "pillow",
+      "version": "12.3.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "portalocker",
+      "canonical_name": "portalocker",
+      "version": "4.4.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pybind11",
+      "canonical_name": "pybind11",
+      "version": "3.1.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pycollada",
+      "canonical_name": "pycollada",
+      "version": "0.9.3",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pyglet",
+      "canonical_name": "pyglet",
+      "version": "1.5.31",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pypng",
+      "canonical_name": "pypng",
+      "version": "0.20220715.0",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pyrender",
+      "canonical_name": "pyrender",
+      "version": "0.1.45",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "python-fcl",
+      "canonical_name": "python-fcl",
+      "version": "0.7.0.11",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_24_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "PyYAML",
+      "canonical_name": "pyyaml",
+      "version": "6.0.3",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "pyzmq",
+      "canonical_name": "pyzmq",
+      "version": "27.2.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-abi3-manylinux_2_26_x86_64",
+        "cp312-abi3-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "requests",
+      "canonical_name": "requests",
+      "version": "2.34.2",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "six",
+      "canonical_name": "six",
+      "version": "1.17.0",
+      "requires_python": ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*",
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "spconv",
+      "canonical_name": "spconv",
+      "version": "2.3.8",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "sympy",
+      "canonical_name": "sympy",
+      "version": "1.14.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "termcolor",
+      "canonical_name": "termcolor",
+      "version": "3.3.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "timm",
+      "canonical_name": "timm",
+      "version": "1.0.15",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "tokenizers",
+      "canonical_name": "tokenizers",
+      "version": "0.15.2",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "torch-geometric",
+      "canonical_name": "torch-geometric",
+      "version": "2.8.0.post1",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "tornado",
+      "canonical_name": "tornado",
+      "version": "6.5.10",
+      "requires_python": ">= 3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp39-abi3-manylinux_2_5_x86_64",
+        "cp39-abi3-manylinux1_x86_64",
+        "cp39-abi3-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "transformers",
+      "canonical_name": "transformers",
+      "version": "4.35.2",
+      "requires_python": ">=3.8.0",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "u-msgpack-python",
+      "canonical_name": "u-msgpack-python",
+      "version": "2.8.0",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "urllib3",
+      "canonical_name": "urllib3",
+      "version": "2.8.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "webdataset",
+      "canonical_name": "webdataset",
+      "version": "1.0.2",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "zipp",
+      "canonical_name": "zipp",
+      "version": "4.1.1",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    }
+  ],
+  "own_distribution_count": 44,
+  "visible_distribution_count": 528,
+  "selected_visible_distributions": {
+    "isaacsim": "6.0.1.0",
+    "numpy": "2.5.3",
+    "pip": "26.2.1",
+    "scikit-learn": "1.8.0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "triton": "3.6.0"
+  },
+  "pth_templates": [
+    {
+      "path": "@@ENV_ROOT@@/graspgen/lib/python3.12/site-packages/perception_deps.pth",
+      "content_template": "import site; site.addsitedir('@@PERCEPTION_ENV@@/lib/python3.12/site-packages')\n",
+      "original_bytes_sha256": "1a256c370256b28ec9f07aa952d607a9cc7b941d13bc5387fa5523b8c636a257"
+    },
+    {
+      "path": "@@PERCEPTION_ENV@@/lib/python3.12/site-packages/_virtualenv.pth",
+      "content_template": "import _virtualenv",
+      "original_bytes_sha256": "69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d"
+    },
+    {
+      "path": "@@PERCEPTION_ENV@@/lib/python3.12/site-packages/h2017_dependencies.pth",
+      "content_template": "@@ROS_PREFIX@@/lib/python3.12/site-packages\n@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages\n@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages\n@@RUNTIME_ROOT@@\n@@RUNTIME_ROOT@@/gap-core/src\n",
+      "original_bytes_sha256": "b8f2b5f7e13fdb162bdab2955c5257f718493eccfa8b32bbd7f18009db53d121"
+    }
+  ],
+  "editable_module_mappings": {},
+  "metadata_only_audit_gpu_imports": []
+}

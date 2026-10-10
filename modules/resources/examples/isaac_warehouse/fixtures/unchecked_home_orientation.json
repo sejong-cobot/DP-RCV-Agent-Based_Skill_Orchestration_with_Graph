@@ -1,0 +1,16 @@
+{
+  "scope": "Archived encoder joint state before failed HOME; offline regression, not a simulator-object observation.",
+  "start_q": [
+    3.5796751976013184,
+    -1.4299856424331665,
+    -2.281796455383301,
+    0.015418749302625656,
+    0.5744428634643555,
+    3.4390738010406494
+  ],
+  "goal": [
+    0.5,
+    0.0,
+    0.894
+  ]
+}

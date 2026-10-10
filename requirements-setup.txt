@@ -1,0 +1,5 @@
+# Installer/download tools, isolated from simulator/model environments.
+-r requirements-tools.txt
+uv==0.11.32
+huggingface-hub==0.25.2
+gdown==5.2.0

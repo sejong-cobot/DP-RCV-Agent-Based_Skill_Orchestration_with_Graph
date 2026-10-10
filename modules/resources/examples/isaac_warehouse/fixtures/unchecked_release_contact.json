@@ -1,0 +1,59 @@
+{
+  "scope": "Offline regression at archived contact_fix_01 plan00004 commanded release goal; no simulator object input to policy. Translating TCP upward against a fixed horizontal box increases every sphere plane gap by the same amount.",
+  "nominal_tcp_pose": [
+    [
+      -0.9930437803268435,
+      -0.11749885976314546,
+      0.007620899472385644,
+      0.40709869116544717
+    ],
+    [
+      -0.11753927171230313,
+      0.99305522441864,
+      -0.005090943071991203,
+      0.17624778319150222
+    ],
+    [
+      -0.006969794165343048,
+      -0.0059512839652597896,
+      -0.9999579787254331,
+      -0.4660563266761631
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "target_box": {
+    "center": [
+      0.425,
+      0.17500000000000004,
+      -0.5859652704484791
+    ],
+    "rotation": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "dims": [
+      0.39904933499573225,
+      0.29904871780768794,
+      0.2400694591030419
+    ]
+  },
+  "minimum_tool_sphere_gap_at_nominal_release_m": -0.0053733920116548015
+}

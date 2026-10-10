@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "entries": {
+    "env_isaaclab": {
+      "own": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages",
+      "inherits": [],
+      "extra": "Editable IsaacLab finders, cmeel path append and rerun_sdk path are recorded in lock.json."
+    },
+    "isaac-overlay": {
+      "own": "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages",
+      "inherits": [
+        "@@RUNTIME_ROOT@@",
+        "@@RUNTIME_ROOT@@/gap-core/src",
+        "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages"
+      ]
+    },
+    "perception": {
+      "own": "@@PERCEPTION_ENV@@/lib/python3.12/site-packages",
+      "inherits": [
+        "@@ROS_PREFIX@@/lib/python3.12/site-packages",
+        "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages",
+        "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages",
+        "@@RUNTIME_ROOT@@",
+        "@@RUNTIME_ROOT@@/gap-core/src"
+      ]
+    },
+    "foundationpose": {
+      "own": "@@ENV_ROOT@@/foundationpose/lib/python3.12/site-packages",
+      "inherits": [
+        "@@PERCEPTION_ENV@@/lib/python3.12/site-packages",
+        "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages",
+        "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages",
+        "@@RUNTIME_ROOT@@",
+        "@@RUNTIME_ROOT@@/gap-core/src"
+      ]
+    },
+    "graspgen": {
+      "own": "@@ENV_ROOT@@/graspgen/lib/python3.12/site-packages",
+      "inherits": [
+        "@@PERCEPTION_ENV@@/lib/python3.12/site-packages",
+        "@@ROS_PREFIX@@/lib/python3.12/site-packages",
+        "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages",
+        "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages",
+        "@@RUNTIME_ROOT@@",
+        "@@RUNTIME_ROOT@@/gap-core/src"
+      ],
+      "recursively_processes_perception_pth": true
+    },
+    "sam3-lift100-01": {
+      "own": "@@ENV_ROOT@@/sam3-lift100-01/lib/python3.12/site-packages",
+      "inherits": [],
+      "editable_source": "@@SAM3_REPOSITORY@@/sam3"
+    },
+    "curobo-v080": {
+      "own": "@@ENV_ROOT@@/curobo-v080/lib/python3.12/site-packages",
+      "inherits": []
+    }
+  },
+  "observed_shell_pythonpath": [
+    "@@ROS_PREFIX@@/lib/python3.12/site-packages"
+  ],
+  "release_worker_pythonpath_prepend": [
+    "@@RUNTIME_ROOT@@",
+    "@@RUNTIME_ROOT@@/gap-core/src"
+  ],
+  "release_worker_environment": {
+    "GAP_SKILLS_PATH": "@@OPEN_ROBOT_SKILLS_REPOSITORY@@"
+  },
+  "pth_semantics": "Literal path entries do not recursively process the added directory .pth files. GraspGen explicitly calls site.addsitedir and does process perception .pth. Reuse does not modify shared environments; verify effective origins using launch environment."
+}

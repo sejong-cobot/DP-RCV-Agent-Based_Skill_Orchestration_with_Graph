@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "kind": "observed-distribution-lock",
+  "environment_name": "isaac-overlay",
+  "python_version": "3.12.13 (main, Jul 18 2026, 17:02:19) [Clang 22.1.3 ]",
+  "environment_path_template": "@@ENV_ROOT@@/isaac-overlay",
+  "python_executable_template": "@@ISAAC_PYTHON@@",
+  "scope": "Observed versions, not wheel hashes or a resolver-generated install lock. Pth content is a relocation template; hashes identify original host bytes, not templates. Reused environments remain untouched; launcher must prepend release engine/core and bind skill registry.",
+  "own_distributions": [
+    {
+      "name": "annotated-doc",
+      "canonical_name": "annotated-doc",
+      "version": "0.0.5",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "annotated-types",
+      "canonical_name": "annotated-types",
+      "version": "0.8.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "anyio",
+      "canonical_name": "anyio",
+      "version": "4.15.1",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "attrs",
+      "canonical_name": "attrs",
+      "version": "26.1.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "certifi",
+      "canonical_name": "certifi",
+      "version": "2026.7.22",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "charset-normalizer",
+      "canonical_name": "charset-normalizer",
+      "version": "3.5.2",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "click",
+      "canonical_name": "click",
+      "version": "8.5.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "colorlog",
+      "canonical_name": "colorlog",
+      "version": "6.12.0",
+      "requires_python": ">=3.6",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "embreex",
+      "canonical_name": "embreex",
+      "version": "4.4.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "fastapi",
+      "canonical_name": "fastapi",
+      "version": "0.142.2",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "graph-as-policy",
+      "canonical_name": "graph-as-policy",
+      "version": "0.1.0.dev0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "direct_url": {
+        "url": "file://@@RUNTIME_ROOT@@",
+        "dir_info": {
+          "editable": true
+        }
+      },
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "graph-as-policy-core",
+      "canonical_name": "graph-as-policy-core",
+      "version": "0.1.0.dev0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "direct_url": {
+        "url": "file://@@RUNTIME_ROOT@@/gap-core",
+        "dir_info": {
+          "editable": true
+        }
+      },
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "h11",
+      "canonical_name": "h11",
+      "version": "0.16.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "h5py",
+      "canonical_name": "h5py",
+      "version": "3.16.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "httpcore",
+      "canonical_name": "httpcore",
+      "version": "1.0.9",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "httptools",
+      "canonical_name": "httptools",
+      "version": "0.8.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_5_x86_64",
+        "cp312-cp312-manylinux1_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "httpx",
+      "canonical_name": "httpx",
+      "version": "0.28.1",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "idna",
+      "canonical_name": "idna",
+      "version": "3.20",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "ImageIO",
+      "canonical_name": "imageio",
+      "version": "2.38.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "imageio-ffmpeg",
+      "canonical_name": "imageio-ffmpeg",
+      "version": "0.6.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "iniconfig",
+      "canonical_name": "iniconfig",
+      "version": "2.3.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "jsonschema",
+      "canonical_name": "jsonschema",
+      "version": "4.26.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "jsonschema-specifications",
+      "canonical_name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "lxml",
+      "canonical_name": "lxml",
+      "version": "6.1.3",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_26_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "manifold3d",
+      "canonical_name": "manifold3d",
+      "version": "3.5.4",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "mapbox_earcut",
+      "canonical_name": "mapbox-earcut",
+      "version": "2.1.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "msgpack",
+      "canonical_name": "msgpack",
+      "version": "1.2.3",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "msgpack-numpy",
+      "canonical_name": "msgpack-numpy",
+      "version": "0.4.8",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "networkx",
+      "canonical_name": "networkx",
+      "version": "3.7",
+      "requires_python": "!=3.14.1,>=3.12",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "numpy",
+      "canonical_name": "numpy",
+      "version": "2.5.3",
+      "requires_python": ">=3.12",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "opentelemetry-api",
+      "canonical_name": "opentelemetry-api",
+      "version": "1.45.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "packaging",
+      "canonical_name": "packaging",
+      "version": "26.3",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pillow",
+      "canonical_name": "pillow",
+      "version": "12.3.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "pluggy",
+      "canonical_name": "pluggy",
+      "version": "1.6.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pycollada",
+      "canonical_name": "pycollada",
+      "version": "0.9.3",
+      "requires_python": null,
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pydantic",
+      "canonical_name": "pydantic",
+      "version": "2.13.5",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pydantic_core",
+      "canonical_name": "pydantic-core",
+      "version": "2.46.5",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "Pygments",
+      "canonical_name": "pygments",
+      "version": "2.21.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pytest",
+      "canonical_name": "pytest",
+      "version": "9.1.1",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "pytest-timeout",
+      "canonical_name": "pytest-timeout",
+      "version": "2.4.0",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "python-dateutil",
+      "canonical_name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "requires_python": "!=3.0.*,!=3.1.*,!=3.2.*,>=2.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "python-dotenv",
+      "canonical_name": "python-dotenv",
+      "version": "1.2.4",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "PyYAML",
+      "canonical_name": "pyyaml",
+      "version": "6.0.3",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "referencing",
+      "canonical_name": "referencing",
+      "version": "0.37.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "rpds-py",
+      "canonical_name": "rpds-py",
+      "version": "2026.6.3",
+      "requires_python": ">=3.11",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "rtree",
+      "canonical_name": "rtree",
+      "version": "1.4.1",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-manylinux_2_24_x86_64",
+        "py3-none-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "ruff",
+      "canonical_name": "ruff",
+      "version": "0.16.9",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-manylinux_2_17_x86_64",
+        "py3-none-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "scipy",
+      "canonical_name": "scipy",
+      "version": "1.18.1",
+      "requires_python": ">=3.12",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "shapely",
+      "canonical_name": "shapely",
+      "version": "2.1.2",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "six",
+      "canonical_name": "six",
+      "version": "1.17.0",
+      "requires_python": ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*",
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "starlette",
+      "canonical_name": "starlette",
+      "version": "1.7.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "svg.path",
+      "canonical_name": "svg-path",
+      "version": "7.1",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": [
+        "py2-none-any",
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "trimesh",
+      "canonical_name": "trimesh",
+      "version": "5.1.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "typing_extensions",
+      "canonical_name": "typing-extensions",
+      "version": "4.16.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "typing-inspection",
+      "canonical_name": "typing-inspection",
+      "version": "0.4.4",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "uvicorn",
+      "canonical_name": "uvicorn",
+      "version": "0.54.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    },
+    {
+      "name": "uvloop",
+      "canonical_name": "uvloop",
+      "version": "0.23.0",
+      "requires_python": ">=3.8.1",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "vhacdx",
+      "canonical_name": "vhacdx",
+      "version": "0.1.0",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_27_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "watchfiles",
+      "canonical_name": "watchfiles",
+      "version": "1.3.0",
+      "requires_python": ">=3.10",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp310-abi3-manylinux_2_17_x86_64",
+        "cp310-abi3-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "websockets",
+      "canonical_name": "websockets",
+      "version": "17.1",
+      "requires_python": ">=3.11",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_5_x86_64",
+        "cp312-cp312-manylinux1_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "xxhash",
+      "canonical_name": "xxhash",
+      "version": "4.0.1",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": [
+        "cp312-cp312-manylinux_2_17_x86_64",
+        "cp312-cp312-manylinux2014_x86_64",
+        "cp312-cp312-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "yourdfpy",
+      "canonical_name": "yourdfpy",
+      "version": "0.0.60",
+      "requires_python": ">=3.7",
+      "installer": "uv",
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    }
+  ],
+  "own_distribution_count": 62,
+  "visible_distribution_count": 494,
+  "selected_visible_distributions": {
+    "isaacsim": "6.0.1.0",
+    "numpy": "2.5.3",
+    "pip": "26.2.1",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "triton": "3.6.0"
+  },
+  "pth_templates": [
+    {
+      "path": "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages/_editable_impl_graph_as_policy.pth",
+      "content_template": "@@RUNTIME_ROOT@@",
+      "original_bytes_sha256": "fda4e828868bb12abe93316baf38193169ea081da596ce71c40f0f1972d096a2"
+    },
+    {
+      "path": "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages/_editable_impl_graph_as_policy_core.pth",
+      "content_template": "@@RUNTIME_ROOT@@/gap-core/src",
+      "original_bytes_sha256": "9108310378506b2a3b70914af33ed24d977c5d543ed702d22c9dc9744a95a015"
+    },
+    {
+      "path": "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages/_virtualenv.pth",
+      "content_template": "import _virtualenv",
+      "original_bytes_sha256": "69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d"
+    },
+    {
+      "path": "@@ENV_ROOT@@/isaac-overlay/lib/python3.12/site-packages/isaac_base.pth",
+      "content_template": "@@BASE_ISAAC_ENV@@/lib/python3.12/site-packages\n",
+      "original_bytes_sha256": "c2003bd1a9f07f6077f44a9e993315788af0dcc9444fefe1774f4c38a0d0eb4c"
+    }
+  ],
+  "editable_module_mappings": {},
+  "metadata_only_audit_gpu_imports": []
+}

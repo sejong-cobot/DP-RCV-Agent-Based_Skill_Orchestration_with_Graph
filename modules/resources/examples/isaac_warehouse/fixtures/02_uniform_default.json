@@ -1,0 +1,1395 @@
+{
+  "schema_version": "0.2",
+  "title": "4단 동일 규격 정형 적재",
+  "description": "총 24개 박스 · A 24개 · 적재 높이 960 mm. 동일한 바닥 배치를 반복하며 각 열은 같은 종류의 박스를 수직으로 쌓습니다.",
+  "units": "m",
+  "coordinate_frame": "pallet_top_center_z_up",
+  "pallet": {
+    "width_m": 1.1,
+    "depth_m": 1.1,
+    "height_m": 0.15,
+    "mass_kg": 20,
+    "preset_id": "kr_1100",
+    "name": "KPP N11",
+    "region": "KR",
+    "source": "https://kpp.logisall.com/kr/sub/business/pooling/list.asp",
+    "model": "plastic_deck",
+    "geometry_basis": "procedural_approximation_not_manufacturer_cad",
+    "property_basis": "user_configured_unmeasured",
+    "parts": [
+      {
+        "name": "Deck",
+        "position_m": [
+          0,
+          0,
+          -0.012
+        ],
+        "size_m": [
+          1.1,
+          1.1,
+          0.024
+        ]
+      },
+      {
+        "name": "Runner_0",
+        "position_m": [
+          -0.48400000000000004,
+          0,
+          -0.13799999999999998
+        ],
+        "size_m": [
+          0.132,
+          1.1,
+          0.024
+        ]
+      },
+      {
+        "name": "Block_0_0",
+        "position_m": [
+          -0.48400000000000004,
+          -0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_0_1",
+        "position_m": [
+          -0.48400000000000004,
+          0,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_0_2",
+        "position_m": [
+          -0.48400000000000004,
+          0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Runner_1",
+        "position_m": [
+          0,
+          0,
+          -0.13799999999999998
+        ],
+        "size_m": [
+          0.132,
+          1.1,
+          0.024
+        ]
+      },
+      {
+        "name": "Block_1_0",
+        "position_m": [
+          0,
+          -0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_1_1",
+        "position_m": [
+          0,
+          0,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_1_2",
+        "position_m": [
+          0,
+          0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Runner_2",
+        "position_m": [
+          0.48400000000000004,
+          0,
+          -0.13799999999999998
+        ],
+        "size_m": [
+          0.132,
+          1.1,
+          0.024
+        ]
+      },
+      {
+        "name": "Block_2_0",
+        "position_m": [
+          0.48400000000000004,
+          -0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_2_1",
+        "position_m": [
+          0.48400000000000004,
+          0,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      },
+      {
+        "name": "Block_2_2",
+        "position_m": [
+          0.48400000000000004,
+          0.44000000000000006,
+          -0.075
+        ],
+        "size_m": [
+          0.132,
+          0.17600000000000002,
+          0.102
+        ]
+      }
+    ],
+    "physics": {
+      "body_type": "dynamic",
+      "collision": "compound_boxes",
+      "material": {
+        "static_friction": 0.6,
+        "dynamic_friction": 0.5,
+        "restitution": 0.05
+      }
+    }
+  },
+  "physics": {
+    "gravity_m_s2": 9.81,
+    "calibration": "unmeasured",
+    "simulation": "not_run"
+  },
+  "settings": {
+    "palletRegion": "KR",
+    "palletPreset": "kr_1100",
+    "width": 1100,
+    "depth": 1100,
+    "palletHeight": 150,
+    "palletMass": 20,
+    "palletModel": "plastic_deck",
+    "palletBodyType": "dynamic",
+    "pattern": "uniform",
+    "prompt": "4단으로 박스를 섞고 최상단에 빈 공간을 넣어줘.",
+    "maxHeight": "1500",
+    "layers": "4",
+    "seed": 42,
+    "uniformSku": "A",
+    "staticFriction": 0.6,
+    "dynamicFriction": 0.5,
+    "restitution": 0.05,
+    "mode": "settings",
+    "boxCatalog": [
+      {
+        "sku": "A",
+        "size_mm": [
+          400,
+          300,
+          240
+        ],
+        "center_of_mass_mm": [
+          0,
+          0,
+          0
+        ],
+        "mass_kg": 3,
+        "color": "#cf9f6f"
+      },
+      {
+        "sku": "B",
+        "size_mm": [
+          300,
+          250,
+          240
+        ],
+        "center_of_mass_mm": [
+          0,
+          0,
+          0
+        ],
+        "mass_kg": 2,
+        "color": "#84aca5"
+      },
+      {
+        "sku": "C",
+        "size_mm": [
+          250,
+          200,
+          240
+        ],
+        "center_of_mass_mm": [
+          0,
+          0,
+          0
+        ],
+        "mass_kg": 1.5,
+        "color": "#9aa8c8"
+      }
+    ],
+    "allowTilt": false,
+    "allowOverhang": false
+  },
+  "boxes": [
+    {
+      "id": "box-001",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.385,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-002",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.385,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-003",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.077,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-004",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.077,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-005",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        0.231,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-006",
+      "sku": "A",
+      "layer": 1,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        0.231,
+        0.12
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-007",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.385,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-008",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.385,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-009",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.077,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-010",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.077,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-011",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        0.231,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-012",
+      "sku": "A",
+      "layer": 2,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        0.231,
+        0.36
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-013",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.385,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-014",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.385,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-015",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.077,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-016",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.077,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-017",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        0.231,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-018",
+      "sku": "A",
+      "layer": 3,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        0.231,
+        0.6
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-019",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.385,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-020",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.385,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-021",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        -0.077,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-022",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        -0.077,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-023",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        -0.335,
+        0.231,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    },
+    {
+      "id": "box-024",
+      "sku": "A",
+      "layer": 4,
+      "size_m": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f",
+      "position_m": [
+        0.073,
+        0.231,
+        0.84
+      ],
+      "orientation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "physics": {
+        "body_type": "dynamic",
+        "collision": "box",
+        "material": {
+          "static_friction": 0.6,
+          "dynamic_friction": 0.5,
+          "restitution": 0.05
+        }
+      },
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid"
+    }
+  ],
+  "catalog": [
+    {
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0369,
+        0.054400000000000004,
+        0.0625
+      ],
+      "mass_distribution": "uniform_inner_cuboid",
+      "sku": "A",
+      "size": [
+        0.4,
+        0.3,
+        0.24
+      ],
+      "mass_kg": 3,
+      "color": "#cf9f6f"
+    },
+    {
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.020016666666666665,
+        0.0246,
+        0.025416666666666667
+      ],
+      "mass_distribution": "uniform_inner_cuboid",
+      "sku": "B",
+      "size": [
+        0.3,
+        0.25,
+        0.24
+      ],
+      "mass_kg": 2,
+      "color": "#84aca5"
+    },
+    {
+      "center_of_mass_m": [
+        0,
+        0,
+        0
+      ],
+      "inertia_kg_m2": [
+        0.0122,
+        0.0150125,
+        0.0128125
+      ],
+      "mass_distribution": "uniform_inner_cuboid",
+      "sku": "C",
+      "size": [
+        0.25,
+        0.2,
+        0.24
+      ],
+      "mass_kg": 1.5,
+      "color": "#9aa8c8"
+    }
+  ],
+  "summary": {
+    "layers": 4,
+    "count": 24,
+    "height_mm": 960,
+    "counts": {
+      "A": 24,
+      "B": 0,
+      "C": 0
+    },
+    "volume_fill_percent": 59.5
+  },
+  "interpretation": [],
+  "validation": {
+    "geometry": "initial_checked",
+    "physics": "not_run",
+    "robot_reachability": "not_run"
+  },
+  "robot": {
+    "model": "H2017",
+    "status": "planned",
+    "gripper": null
+  }
+}

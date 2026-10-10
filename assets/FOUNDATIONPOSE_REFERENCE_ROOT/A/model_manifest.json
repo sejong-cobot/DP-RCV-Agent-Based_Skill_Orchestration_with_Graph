@@ -1,0 +1,90 @@
+{
+  "source_kind": "independent_rgbd_reconstruction",
+  "model": "carton_rgbd.ply",
+  "model_sha256": "3b21dcc1c1e788e22c60f7ec403db6f605fa652bdfe990c09687d1522635ba74",
+  "dimensions_m": [
+    0.39904933499573225,
+    0.29904871780768794,
+    0.2400694591030419
+  ],
+  "top_center_in_model": [
+    0,
+    0,
+    0.12003472955152095
+  ],
+  "frame": "measured carton centre; X long edge, Y short edge, Z upward",
+  "assumptions": [
+    "rigid rectangular carton",
+    "unseen bottom closed at observed support plane",
+    "unobserved colour uses a generic cardboard colour"
+  ],
+  "reconstruction_model_to_reference": [
+    [
+      0.9204253967660573,
+      -0.39091826382000394,
+      0.0,
+      3.0800199332658433
+    ],
+    [
+      0.39091826382000394,
+      0.9204253967660573,
+      0.0,
+      6.039982097363936
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.8705344751619615
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "reference_files": [
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_00_source.npz",
+      "sha256": "bb402005464965b836ed1cbfa4be2efcb011ee0ed1c593089bb649da2bc0d037"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_00_target.npz",
+      "sha256": "d7b11d75bfc0b86922af3fa7156381b78c1805a1569343fa867f8e42e5c9b6ae"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_01_source.npz",
+      "sha256": "2cf9f9bd3547c63a122b3a935f556d472a16662e81f1c528564d7c66a7b01eb5"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_01_target.npz",
+      "sha256": "5dc0b5f5c4e5a9ca4485b6d39f309ad2e6fe3f36abba02969fe9094f11831ae2"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_02_source.npz",
+      "sha256": "84228736d3c343f91789086b44d1ce1c5af00f4ca8b6dbe3b7dc9b3b54f56b27"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_02_target.npz",
+      "sha256": "bc3a854b439c3e723ee4a8cca5646f075ae4c20e99c8467d87a6d9f6e10d76b5"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_03_source.npz",
+      "sha256": "c462ba0e5431de3c6a850ecea36353584f5c2f48f34fcdf2ba8409e60b1f8ed1"
+    },
+    {
+      "file": "/DATA/ykkim/graph-as-policy/outputs/warehouse/web_layouts_03/reference_A/view_03_target.npz",
+      "sha256": "86c5819240654161e2abea95891051b17f01989870a56159f1dbe896a9210a54"
+    }
+  ],
+  "reference_views": 8,
+  "observed_points": 646876,
+  "tool_calls": {
+    "grounding-dino.detect": 8,
+    "sam2.segment_boxes": 8
+  },
+  "script_sha256": "d2404ce760d710049756bd957c4a6b08856e3a6cd56c5036148c2679438d7fb2",
+  "simulator_modules_loaded": [],
+  "model_id": "A"
+}

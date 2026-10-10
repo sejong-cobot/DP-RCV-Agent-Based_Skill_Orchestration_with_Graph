@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "kind": "observed-distribution-lock-index",
+  "observed_utc": "2026-10-08T06:47:51.596360+00:00",
+  "python": "3.12.13",
+  "host_reference": {
+    "os": "Ubuntu 24.04.4 LTS",
+    "architecture": "x86_64",
+    "glibc": "2.39",
+    "nvidia_driver": "595.84",
+    "cuda_nvcc": "12.8.93",
+    "uv": "0.11.32",
+    "foundationpose_build_arch": "sm_120"
+  },
+  "installation_verified_on_fresh_host": false,
+  "runtime_environments": 5,
+  "inherited_environments": 2,
+  "setup_order": [
+    "env_isaaclab",
+    "isaac-overlay",
+    "perception",
+    "foundationpose",
+    "graspgen",
+    "sam3-lift100-01",
+    "curobo-v080"
+  ],
+  "environments": [
+    {
+      "name": "env_isaaclab",
+      "role": "inherited",
+      "lock_file": "env_isaaclab/lock.json",
+      "lock_sha256": "92c2e10e3674c8d1beab4f21bc2edc9fdc1dd3d2aea1cf68d0c85af3833188fb",
+      "own_distribution_count": 328,
+      "visible_distribution_count": 476,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.3.1",
+        "pip": "26.2.1",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "isaac-overlay",
+      "role": "runtime",
+      "lock_file": "isaac-overlay/lock.json",
+      "lock_sha256": "21387939a4ace27926fa23455091b182837bf635507826238b7b5981f47e3e9d",
+      "own_distribution_count": 62,
+      "visible_distribution_count": 494,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.5.3",
+        "pip": "26.2.1",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "perception",
+      "role": "inherited",
+      "lock_file": "perception/lock.json",
+      "lock_sha256": "93a0c8e37bb991c5f13cc7327c8cc0eeedd308a5056f106c49b0430473a34cb4",
+      "own_distribution_count": 17,
+      "visible_distribution_count": 509,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.5.3",
+        "pip": "26.2.1",
+        "scikit-learn": "1.8.0",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "foundationpose",
+      "role": "runtime",
+      "lock_file": "foundationpose/lock.json",
+      "lock_sha256": "3445e2ed988b42923c61a25a63c3635cb22f2f243c2d3a4875d4c16e11160869",
+      "own_distribution_count": 26,
+      "visible_distribution_count": 528,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.5.3",
+        "nvdiffrast": "0.4.0",
+        "pip": "26.2.1",
+        "pytorch3d": "0.7.9",
+        "scikit-learn": "1.8.0",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "graspgen",
+      "role": "runtime",
+      "lock_file": "graspgen/lock.json",
+      "lock_sha256": "f30b956cecad61102b91a3c219519d9263163b81facb24464ad4ccf3f55eb141",
+      "own_distribution_count": 44,
+      "visible_distribution_count": 528,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.5.3",
+        "pip": "26.2.1",
+        "scikit-learn": "1.8.0",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "sam3-lift100-01",
+      "role": "runtime",
+      "lock_file": "sam3-lift100-01/lock.json",
+      "lock_sha256": "2f83d658dfc416d218dcb8a4e2a13823d336d4c81317d66602a7c896fb770dbf",
+      "own_distribution_count": 62,
+      "visible_distribution_count": 210,
+      "selected_visible_distributions": {
+        "numpy": "1.26.4",
+        "sam3": "0.1.0",
+        "torch": "2.10.0+cu128",
+        "torchvision": "0.25.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
+      "name": "curobo-v080",
+      "role": "runtime",
+      "lock_file": "curobo-v080/lock.json",
+      "lock_sha256": "f224ffdc116d3547ca25d80d38fdfc48f45826ab0b788926cf2a72786953c922",
+      "own_distribution_count": 92,
+      "visible_distribution_count": 240,
+      "selected_visible_distributions": {
+        "numpy": "2.5.3",
+        "nvidia-curobo": "0.8.0",
+        "torch": "2.11.0+cu128",
+        "triton": "3.6.0"
+      }
+    }
+  ],
+  "warning": "Own pins describe each layer. Visible freezes include inherited distributions and ROS; do not flatten layers or install them as a single requirements file. No wheel artifact hashes are supplied."
+}

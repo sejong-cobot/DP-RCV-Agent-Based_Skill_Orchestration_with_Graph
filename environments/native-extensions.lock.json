@@ -1,0 +1,20 @@
+{
+  "scope": "Installed FoundationPose native build identities; binaries are host/ABI-specific and must be rebuilt on a different compatible host. CUDA JIT cache is not a portable artifact.",
+  "files": [
+    {
+      "path": "@@FOUNDATIONPOSE_REPOSITORY@@/mycpp/build/mycpp.cpython-312-x86_64-linux-gnu.so",
+      "size": 184488,
+      "sha256": "541826c8f9a4d5bb3a50891cfb65886a28e5514111f43d76884e1ae8a0052838"
+    },
+    {
+      "path": "@@ENV_ROOT@@/foundationpose/lib/python3.12/site-packages/pytorch3d/_C.cpython-312-x86_64-linux-gnu.so",
+      "size": 148427960,
+      "sha256": "0330e579582fa0673791858c5b43791abb792af1659187c8b3460b4d3e97a95a"
+    },
+    {
+      "path": "@@ENV_ROOT@@/foundationpose/lib/python3.12/site-packages/_nvdiffrast_c.cpython-312-x86_64-linux-gnu.so",
+      "size": 43734464,
+      "sha256": "c209b88ffa399e490ee8f90355804cb33f83e18b5d2018ec6a531bb3a2cad8f6"
+    }
+  ]
+}

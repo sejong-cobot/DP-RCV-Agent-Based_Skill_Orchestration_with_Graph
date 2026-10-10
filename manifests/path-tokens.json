@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "syntax": "@@TOKEN@@",
+  "tokens": {
+    "A0912_ROBOT_USD": {
+      "kind": "file",
+      "description": "Still required: --stations 1 selects task station; scene builds all robots. No nested USD refs",
+      "default": "${ASSET_ROOT}/robots/a0912_stationary.usdc",
+      "required_by_source": false
+    },
+    "BASELINE_ROBOT_ASSETS": {
+      "kind": "directory",
+      "description": "Compatibility-only imported assets.py constant; main active scene uses H2017_ROBOT_USD instead",
+      "default": "${ASSET_ROOT}/robots/baseline",
+      "required_by_source": false
+    },
+    "BASE_ISAAC_ENV": {
+      "kind": "python_environment",
+      "description": "Pinned base Isaac Sim environment underlying the simulator overlay",
+      "required_by_source": false
+    },
+    "CACHE_ROOT": {
+      "kind": "writable_cache",
+      "description": "Includes torch_extensions/torch/warp-curobo/torchinductor-curobo/curobo-v080/huggingface-graspgen",
+      "default": "${RELEASE_ROOT}/.cache",
+      "required_by_source": true
+    },
+    "CUDA_TOOLKIT": {
+      "kind": "toolchain",
+      "description": "Explicit setup input pinned by environment lock; do not silently select a different toolkit",
+      "default": "${CUDA_HOME}",
+      "required_by_source": false
+    },
+    "CUROBO_PYTHON": {
+      "kind": "executable",
+      "description": "Use freshly created env; never copy original absolute .pth/shebangs",
+      "default": "${ENV_ROOT}/curobo-v080/bin/python",
+      "required_by_source": true
+    },
+    "CUROBO_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "Native v0.8.0 source; local code records commit/source provenance",
+      "default": "${VENDOR_ROOT}/curobo-v0.8.0",
+      "required_by_source": true
+    },
+    "DATA_ROOT": {
+      "kind": "fallback_directory",
+      "description": "Broad last-resort replacement for ROOT/DATA constants. More-specific bindings MUST match first; generated filesystem must satisfy child expressions composed from DATA/ROOT",
+      "default": "${RELEASE_ROOT}/.local/data",
+      "required_by_source": true
+    },
+    "DOOSAN_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "Rehydrate runtime examples/isaac_h2017_palletizing/vendor/doosan-robot2 to this checkout. H2017 URDF required",
+      "default": "${VENDOR_ROOT}/doosan-robot2",
+      "required_by_source": false
+    },
+    "FOUNDATIONPOSE_PYTHON": {
+      "kind": "executable",
+      "description": "Use freshly created env; never copy original absolute .pth/shebangs",
+      "default": "${ENV_ROOT}/foundationpose/bin/python",
+      "required_by_source": false
+    },
+    "FOUNDATIONPOSE_REFERENCE_ROOT": {
+      "kind": "directory",
+      "description": "model_catalog.json + A/B/C model_manifest.json and carton_rgbd.ply; reference_files paths are historical provenance only",
+      "default": "${ASSET_ROOT}/foundationpose/web_layouts_03",
+      "required_by_source": false
+    },
+    "FOUNDATIONPOSE_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "Preserve git metadata, weights path and built custom extension locations",
+      "default": "${VENDOR_ROOT}/FoundationPose",
+      "required_by_source": false
+    },
+    "GRASPGEN_MODEL_ROOT": {
+      "kind": "directory",
+      "description": "Official config plus original gen/dis pth both hashed even with fine-tuned selected pair",
+      "default": "${MODEL_ROOT}/graspgen/pretrained",
+      "required_by_source": false
+    },
+    "GRASPGEN_PYTHON": {
+      "kind": "executable",
+      "description": "Use freshly created env; never copy original absolute .pth/shebangs",
+      "default": "${ENV_ROOT}/graspgen/bin/python",
+      "required_by_source": false
+    },
+    "GRASPGEN_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "protocol.arguments.vendor + source insertion; retain config/grippers and assets/suction, portable ops adapter",
+      "default": "${VENDOR_ROOT}/GraspGen",
+      "required_by_source": false
+    },
+    "GRASPGEN_TRAINING_RUN": {
+      "kind": "directory",
+      "description": "protocol.json + training_complete.json + generator/best.pth + discriminator/best.pth. Generate relocated copies of JSON, archive original bytes separately",
+      "default": "${MODEL_ROOT}/graspgen/finetuned_six_cup_v1",
+      "required_by_source": true
+    },
+    "H2017_ROBOT_USD": {
+      "kind": "file",
+      "description": "CPU UsdUtils.ComputeAllDependencies found no referenced layers/assets",
+      "default": "${ASSET_ROOT}/robots/h2017_six_cup_pbr.usdc",
+      "required_by_source": false
+    },
+    "HF_CACHE": {
+      "kind": "writable_cache",
+      "description": "Separate from source and models",
+      "default": "${CACHE_ROOT}/huggingface",
+      "required_by_source": true
+    },
+    "ISAAC_PYTHON": {
+      "kind": "executable",
+      "description": "Use freshly created env; never copy original absolute .pth/shebangs",
+      "default": "${ENV_ROOT}/isaac-overlay/bin/python",
+      "required_by_source": false
+    },
+    "OPEN_ROBOT_SKILLS_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "Explicit GaP skill registry; preserve the audited checkout",
+      "required_by_source": false
+    },
+    "RUNTIME_ASSET_ROOT": {
+      "kind": "directory",
+      "description": "Existing external runtime asset tree; distinct from each assembled runtime",
+      "required_by_source": false
+    },
+    "RUNTIME_ROOT": {
+      "kind": "directory",
+      "description": "Materialized graph-as-policy runtime root",
+      "required_by_source": false
+    },
+    "SAM3_CHECKPOINT": {
+      "kind": "file",
+      "description": "launcher path resolves symlink to predecessor",
+      "default": "${MODEL_ROOT}/sam3/sam3.pt",
+      "required_by_source": false
+    },
+    "SAM3_PYTHON": {
+      "kind": "executable",
+      "description": "Use freshly created env; never copy original absolute .pth/shebangs",
+      "default": "${ENV_ROOT}/sam3-lift100-01/bin/python",
+      "required_by_source": false
+    },
+    "SAM3_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "launcher path resolves symlink to predecessor; preserve git metadata",
+      "default": "${VENDOR_ROOT}/sam3",
+      "required_by_source": false
+    },
+    "SOURCE_SCENARIO": {
+      "kind": "file",
+      "description": "launcher source-layout argument; preserve original bytes",
+      "default": "${ASSET_ROOT}/scenarios/02_uniform_default.json",
+      "required_by_source": false
+    },
+    "VISION_TEXTURES": {
+      "kind": "directory",
+      "description": "Rehydrate runtime examples/isaac_h2017_vision/textures; input to looks.py. Include all JPGs and sources/license notices",
+      "default": "${ASSET_ROOT}/textures",
+      "required_by_source": false
+    },
+    "ZIVID_ASSET_ROOT": {
+      "kind": "directory",
+      "description": "none mode reads prepared zivid3_xl250_casing.usdc; STL/manifest are reproducibility material, not conversion-time runtime requirements",
+      "default": "${ASSET_ROOT}/zivid",
+      "required_by_source": true
+    },
+    "ZIVID_REPOSITORY": {
+      "kind": "git_repository",
+      "description": "extension config/source/assets; code calls git rev-parse",
+      "default": "${VENDOR_ROOT}/zivid-isaac-sim",
+      "required_by_source": true
+    }
+  }
+}
