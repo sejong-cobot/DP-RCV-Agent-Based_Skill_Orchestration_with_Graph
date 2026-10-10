@@ -14,8 +14,6 @@
 
 **Ubuntu 24.04, CUDA 12.8** 기준으로 진행했습니다.
 
-GitHub 비공개 저장소의 읽기 권한과 [SAM3](https://huggingface.co/facebook/sam3) 접근 승인이 필요합니다. [6컵 모델](https://huggingface.co/kimyg119/graspgen-sixcup-h2017-v1)은 공개되어 있으며, 장면 자산은 이 저장소의 [assets/](assets/)에 포함되어 있습니다.
-
 ### 1. 시스템 도구와 CUDA
 
 `GAP_STORAGE`를 설치할 컴퓨터의 저장 경로로 지정합니다. 아래 예시는 `/DATA/$USER`이며 다른 디스크 경로로 바꿀 수 있습니다. CUDA 12.8이 이미 설치되어 있다면 CUDA 설치 명령은 생략하고 다음 단계에서 해당 경로를 지정합니다.
