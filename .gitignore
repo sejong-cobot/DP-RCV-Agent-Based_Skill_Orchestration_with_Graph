@@ -116,3 +116,7 @@ token*.json
 !/assets/FOUNDATIONPOSE_REFERENCE_ROOT/B/carton_rgbd.ply
 !/assets/FOUNDATIONPOSE_REFERENCE_ROOT/C/carton_rgbd.ply
 !/assets/BASELINE_ROBOT_ASSETS/h2017_six_cup.usdc
+
+# README overview media
+!/docs/media/overview.gif
+!/docs/media/graph_based_depalletizing_full_x32.mp4

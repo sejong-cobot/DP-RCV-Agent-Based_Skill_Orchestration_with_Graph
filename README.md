@@ -8,6 +8,12 @@
 
 </div>
 
+## Overview
+
+[![디팔레타이징 시뮬레이션](docs/media/overview.gif)](docs/media/graph_based_depalletizing_full_x32.mp4)
+
+클릭하면 원본 MP4를 확인할 수 있습니다.
+
 두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
 
 ## 환경 설정
@@ -133,23 +139,56 @@ python3 palletizing.py run-in-simulator --boxes 24 --name organized24_001
 
 ## 구조
 
+스킬을 그래프로 연결하는 구조는 [GaP (Graph-as-Policy)](https://graph-robots.github.io/gap/)를 참고했습니다.
+
+Zivid RGB-D 관측에서 로봇 동작까지의 흐름을 기능별 스킬과 입출력으로 구분합니다.
+
 ```mermaid
-flowchart LR
-    Start([Start]) --> Select[select]
-    Select -->|next| Pick[pick]
-    Pick --> Place[transfer_place]
-    Place --> Advance[advance]
-    Advance --> Select
-    Select -->|done| Finish[finish]
-    Finish --> Done([Done])
+flowchart TD
+    Camera["Zivid RGB-D 관측"]
+
+    subgraph Perception["대상 인지 및 파지 자세 결정 · select"]
+        S1["01 목표 후보 분할<br/>SAM3"]
+        S2["02 대상 선정<br/>규칙 기반 · Agent 연동 예정"]
+        S3["03 대상 자세 추정<br/>FoundationPose"]
+        S4["04 파지 자세 추정<br/>6컵 GraspGen"]
+
+        S1 -->|"파지 후보 상자별 마스크"| S2
+        S2 -->|"파지 대상 상자"| S3
+        S2 -->|"파지 대상 상자의 pointcloud"| S4
+        S3 -->|"파지 대상 상자의 로봇 기준 6D 자세"| S4
+    end
+
+    Camera -->|"RGB"| S1
+    Camera -->|"Depth · 카메라 보정값"| S2
+    Camera -->|"RGB-D · 카메라 내부 파라미터"| S3
+
+    S4 -->|"로봇 기준 end effector 자세"| S5
+
+    subgraph Motion["계획 및 동작 실행 · pick / transfer_place"]
+        S5["05 모션 플래닝<br/>CuRobo v2"]
+        Execute["Isaac Sim 로봇 제어<br/>접근 → 흡착 → 인양 → 이송 → 하강 → 해제 → HOME"]
+        S5 -->|"시간별 관절 궤적"| Execute
+    end
+
+    Execute -->|"다음 상자 관측"| Camera
+    Execute -.-> S6["06 성공·실패 검증<br/>Agent 연동 예정"]
+
+    style S6 fill:#f5f5f5,stroke:#999,stroke-dasharray:5 5,color:#666
 ```
 
-| Skill | 역할 |
-|---|---|
-| `select` | Zivid RGB-D → SAM3 분할 → 최고 층·가까운 대상 선정 → FoundationPose → 6컵 GraspGen |
-| `pick` | cuRobo 접근 계획 → 이동 → 석션 → 인양 |
-| `transfer_place` | cuRobo 이송·하강 계획 → 배치 → 석션 해제 → HOME |
+| 스킬 | 입력 | 출력 |
+|---|---|---|
+| 01 목표 후보 분할<br/>SAM3 | RGB 영상 및 텍스트 프롬프트 (“box”) | 파지 후보 상자별 고유 ID·마스크 및 score |
+| 02 대상 선정<br/>규칙 기반 or Agent | 파지 후보 상자별 고유 ID·크기·위치 및 <br/>우선 순위 선정 규칙 | 파지 후보 상자 우선 순위 및 <br/>파지 대상 상자 고유 ID |
+| 03 대상 자세 추정<br/>FoundationPose | 파지 대상 상자의 RGB-D 마스크 및 <br/>3D 모델 | 파지 대상 상자의 카메라 기준 6D 자세<br/>→ 로봇 기준으로 후처리 |
+| 04 파지 자세 추정<br/>GraspGen | 파지 대상 상자의 pointcloud 및 <br/>로봇 기준 6D 자세 | 석션 그리퍼 기준 파지 자세 후보 및 score<br/>→ 로봇 기준 end effector 자세로 후처리 |
+| 05 모션 플래닝<br/>CuRobo | 로봇의 관절 상태 및 <br/>로봇 기준 end effector 자세 | 시간별 관절 궤적 및 궤적 계획 성공 여부 |
+| 06 성공·실패 검증<br/>규칙 기반 or Agent | 실행 전·후 관측 정보 및 목표·상태 GT | 성공 / 실패 / 판정불가<br/>판정 근거·실패 원인 |
 
+대상 선정은 가장 높은 층의 상자 중 로봇과 가까운 상자를 우선합니다. GraspGen 모델의 직접 입력은 대상 포인트클라우드이며, FoundationPose의 6D 자세는 입력 점군과 출력 파지 자세의 좌표 변환에 사용합니다.
+
+실제 실행 그래프에서는 01–04가 `select`에, 05와 로봇 동작 실행이 `pick`·`transfer_place`에 해당합니다. 로봇은 접근 → 흡착 → 인양 → 이송 → 하강 → 해제 → HOME 순서로 움직입니다. 06은 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
 
 기본 설정은 [organized24.json](configs/organized24.json)입니다. H1 한 대, 카메라 높이 3.2m, 상자 24개(400×300×240mm·3kg)를 사용합니다. 모듈별 입출력은 [모듈 설명](docs/modules.md)에 있습니다.
 
