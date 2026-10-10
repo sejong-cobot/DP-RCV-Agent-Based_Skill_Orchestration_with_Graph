@@ -8,7 +8,7 @@
 
 </div>
 
-두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 연구 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
+두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
 
 ## 환경 설정
 
@@ -162,11 +162,3 @@ python3 palletizing.py evaluate \
 
 
 
-## 개발 확인
-
-코드를 수정한 개발자를 위한 선택적 테스트입니다. 일반 실행에는 필요하지 않습니다. 첫 명령은 설치·실행 도구를, 두 번째는 그래프·배치 계산·모션 인터페이스를 검사합니다. GPU 모델 추론이나 실제 상자 이송 성공을 확인하는 명령은 아닙니다.
-
-```bash
-python3 -m unittest discover -s tests -v
-python3 palletizing.py check-policy
-```
