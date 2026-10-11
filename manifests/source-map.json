@@ -608,8 +608,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/graph_unchecked/workflow.json",
       "original_sha256": "f665c7f67e51ed49936ca266a8624979ccea4934debe188231a7adf5782e2453",
-      "template_sha256": "f665c7f67e51ed49936ca266a8624979ccea4934debe188231a7adf5782e2453",
-      "bytes": 3735,
+      "template_sha256": "c8cd60566a257d2f59d1587aeeac99566fa112389dddb3690758c526f45de486",
+      "bytes": 9660,
       "tokens": []
     },
     {
@@ -1292,8 +1292,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_unchecked_worker.py",
       "original_sha256": "ca13cf35c15c52ca787995070a8993876483b00b01990f5592686b0d65a78ebe",
-      "template_sha256": "ca13cf35c15c52ca787995070a8993876483b00b01990f5592686b0d65a78ebe",
-      "bytes": 21756,
+      "template_sha256": "6f3f9ab93a721b09fd75792d82bcae83c3843b2d722439712f130a642e28c44b",
+      "bytes": 21881,
       "tokens": []
     },
     {
@@ -1336,8 +1336,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_perception.py",
       "original_sha256": "14f0c0cacf18e149cd58b4eba971209000f85d72d25f10b168340a707abffb4c",
-      "template_sha256": "14f0c0cacf18e149cd58b4eba971209000f85d72d25f10b168340a707abffb4c",
-      "bytes": 9969,
+      "template_sha256": "26cd3852609e42cc687c267878121fc45ecf364a236295c043a2952a2b0317bf",
+      "bytes": 13663,
       "tokens": []
     },
     {
@@ -1358,8 +1358,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_worker.py",
       "original_sha256": "e05421556d458f963489a18179cb8be6f60ea2a803afb892610998379fdc5c72",
-      "template_sha256": "e05421556d458f963489a18179cb8be6f60ea2a803afb892610998379fdc5c72",
-      "bytes": 28707,
+      "template_sha256": "31d13708dd01e02592dc825f6dad1e6b61ef3537f40e62d059224e261b2944f9",
+      "bytes": 34131,
       "tokens": []
     },
     {

@@ -58,6 +58,7 @@ class UncheckedPerception:
         self.events = []
         self.calls = {}
         self.timings = []
+        self._selection_context = None
 
     def _ensure_sam3(self):
         if self.sam3_service is None:
@@ -119,55 +120,117 @@ class UncheckedPerception:
                 result.append(obj)
         return result
 
-    def select(self, observation):
-        """Use one delivered source frame; never capture, inspect or retry here."""
-        frame = {key: observation['cameras']['source'][key]
-                 for key in ('rgb', 'depth', 'intrinsics', 'camera_to_base')}
-        timestamp = observation['timestamp_s']
-        label = f'source_{self.index:02d}_unchecked'
-        self.index += 1
-        with self.inference_lock, self.evidence.capture(frame, label, timestamp):
-            semantic = self.call('sam3.segment_text', self._ensure_sam3().segment_text,
-                                 image=frame['rgb'], prompt='cardboard box', validation_mode='none')
-            proposals = self._proposals(frame, semantic)
-            if not proposals:
-                raise RuntimeError('SAM3/RGB-D produced no measured source proposal; no retry or fabricated pose')
-            highest = max(float(obj['top'][2]) for obj in proposals)
-            band = float(self.recipe.get('source_layer_band_m', .025))
-            ordered = sorted((obj for obj in proposals if obj['top'][2] > highest - band),
-                             key=lambda obj: (float(np.linalg.norm(obj['top'][:2])), *obj['top']))
-            selected_proposal_index = next(index for index, obj in enumerate(proposals) if obj is ordered[0])
-            selected = dict(ordered[0])
-            selected['measured_top'] = selected['top'].copy()
-            self.evidence.result('carton.rule_selection_unchecked', dict(
-                selection_policy='fixed_top_nearest', selected_instance_index=selected['sam3_instance_index'],
-                observed_proposals=proposals, highest_visible_top_m=highest, layer_band_m=band,
+    def _context_for(self, phase):
+        """Check API call order, without accepting or verifying model output."""
+        context = self._selection_context
+        if context is None or context['phase'] != phase:
+            actual = None if context is None else context['phase']
+            raise RuntimeError(f'Perception stage requires {phase!r} context; got {actual!r}')
+        return context
+
+    def segment(self, observation):
+        """Run SAM3 once on the delivered source frame and retain its result."""
+        with self.inference_lock:
+            # A new source observation must never inherit an earlier target.
+            self._selection_context = None
+            frame = {key: observation['cameras']['source'][key]
+                     for key in ('rgb', 'depth', 'intrinsics', 'camera_to_base')}
+            timestamp = observation['timestamp_s']
+            label = f'source_{self.index:02d}_unchecked'
+            self.index += 1
+            with self.evidence.capture(frame, label, timestamp):
+                semantic = self.call('sam3.segment_text', self._ensure_sam3().segment_text,
+                                     image=frame['rgb'], prompt='cardboard box', validation_mode='none')
+            self._selection_context = dict(phase='segmented', frame=frame, timestamp=timestamp,
+                                           label=label, semantic=semantic)
+            return dumpable(dict(label=label, timestamp_s=timestamp,
+                semantic_instances=len(semantic['masks']),
+                sam3_inference_index=semantic['receipt']['inference_index'],
                 validation_performed=False))
-            pose = self.call('foundationpose.register_unchecked', self._ensure_pose().register_unchecked,
-                frame=frame, mask=selected['mask'], dimensions_xy=selected['size'][:2], label=label)
-            selected.update(pose)
-            selected.update(top=pose['pose'][:3, 3].copy(), normal=pose['pose'][:3, 2].copy(),
-                            size=pose['model_dimensions_m'].copy())
-            grasp = self.call('graspgen.suction_pose_unchecked', self._ensure_grasp().estimate_unchecked,
-                             frame=frame, obj=selected, label=label, timestamp_s=timestamp)
-            result = dict(selected=selected, proposals=proposals, scene_proposals=proposals,
-                          selected_proposal_index=selected_proposal_index,
-                          semantic_result=semantic, grasp_tcp_pose=grasp['contact_tcp_pose'], grasp=grasp,
-                          cup_mask=grasp['cup_mask'], score=grasp['score'], validation_performed=False,
-                          validation_mode='none', selection_policy='fixed_top_nearest', timestamp_s=timestamp,
-                          evidence=dict(sam3_inference_index=semantic['receipt']['inference_index'],
-                                        foundationpose_event=pose['foundationpose_event'],
-                                        graspgen_event=grasp['event_index']))
-            self.evidence.result('perception.selection_unchecked', result)
-        summary = dict(label=label, timestamp_s=timestamp, validation_performed=False,
-                       selection_policy='fixed_top_nearest', model_id=selected['model_id'],
-                       selected_sam3_instance_index=selected['sam3_instance_index'],
-                       selected_grasp_candidate_id=grasp['candidate_id'], score=grasp['score'],
-                       evidence=result['evidence'])
-        self.events.append(summary)
-        with (self.output/'unchecked_selection.jsonl').open('a') as stream:
-            stream.write(json.dumps(dumpable(summary))+'\n')
-        return result
+
+    def select_target(self):
+        """Apply the existing highest-layer/nearest rule to the stored frame."""
+        with self.inference_lock:
+            context = self._context_for('segmented')
+            frame, semantic = context['frame'], context['semantic']
+            with self.evidence.capture(frame, context['label'], context['timestamp']):
+                proposals = self._proposals(frame, semantic)
+                if not proposals:
+                    raise RuntimeError('SAM3/RGB-D produced no measured source proposal; no retry or fabricated pose')
+                highest = max(float(obj['top'][2]) for obj in proposals)
+                band = float(self.recipe.get('source_layer_band_m', .025))
+                ordered = sorted((obj for obj in proposals if obj['top'][2] > highest - band),
+                                 key=lambda obj: (float(np.linalg.norm(obj['top'][:2])), *obj['top']))
+                selected_proposal_index = next(index for index, obj in enumerate(proposals) if obj is ordered[0])
+                selected = dict(ordered[0])
+                selected['measured_top'] = selected['top'].copy()
+                self.evidence.result('carton.rule_selection_unchecked', dict(
+                    selection_policy='fixed_top_nearest', selected_instance_index=selected['sam3_instance_index'],
+                    observed_proposals=proposals, highest_visible_top_m=highest, layer_band_m=band,
+                    validation_performed=False))
+            context.update(phase='selected', proposals=proposals, selected=selected,
+                           selected_proposal_index=selected_proposal_index)
+            return dumpable(dict(selected_proposal_index=selected_proposal_index,
+                selected_sam3_instance_index=selected['sam3_instance_index'],
+                observed_proposals=len(proposals), highest_visible_top_m=highest,
+                layer_band_m=band, selection_policy='fixed_top_nearest',
+                timestamp_s=context['timestamp'], validation_performed=False))
+
+    def estimate_pose(self):
+        """Estimate the selected target's pose from the same stored source frame."""
+        with self.inference_lock:
+            context = self._context_for('selected')
+            frame, selected = context['frame'], context['selected']
+            with self.evidence.capture(frame, context['label'], context['timestamp']):
+                pose = self.call('foundationpose.register_unchecked', self._ensure_pose().register_unchecked,
+                    frame=frame, mask=selected['mask'], dimensions_xy=selected['size'][:2],
+                    label=context['label'])
+                selected.update(pose)
+                selected.update(top=pose['pose'][:3, 3].copy(), normal=pose['pose'][:3, 2].copy(),
+                                size=pose['model_dimensions_m'].copy())
+            context.update(phase='posed', pose=pose)
+            return dumpable(dict(selected_proposal_index=context['selected_proposal_index'],
+                model_id=selected['model_id'], object_pose_base=pose['pose'],
+                foundationpose_event=pose['foundationpose_event'],
+                timestamp_s=context['timestamp'], validation_performed=False))
+
+    def estimate_grasp(self):
+        """Return the former select() result after one GraspGen inference."""
+        with self.inference_lock:
+            context = self._context_for('posed')
+            frame, label, timestamp = context['frame'], context['label'], context['timestamp']
+            selected, proposals = context['selected'], context['proposals']
+            semantic, pose = context['semantic'], context['pose']
+            with self.evidence.capture(frame, label, timestamp):
+                grasp = self.call('graspgen.suction_pose_unchecked', self._ensure_grasp().estimate_unchecked,
+                                 frame=frame, obj=selected, label=label, timestamp_s=timestamp)
+                result = dict(selected=selected, proposals=proposals, scene_proposals=proposals,
+                              selected_proposal_index=context['selected_proposal_index'],
+                              semantic_result=semantic, grasp_tcp_pose=grasp['contact_tcp_pose'], grasp=grasp,
+                              cup_mask=grasp['cup_mask'], score=grasp['score'], validation_performed=False,
+                              validation_mode='none', selection_policy='fixed_top_nearest', timestamp_s=timestamp,
+                              evidence=dict(sam3_inference_index=semantic['receipt']['inference_index'],
+                                            foundationpose_event=pose['foundationpose_event'],
+                                            graspgen_event=grasp['event_index']))
+                self.evidence.result('perception.selection_unchecked', result)
+            summary = dict(label=label, timestamp_s=timestamp, validation_performed=False,
+                           selection_policy='fixed_top_nearest', model_id=selected['model_id'],
+                           selected_sam3_instance_index=selected['sam3_instance_index'],
+                           selected_grasp_candidate_id=grasp['candidate_id'], score=grasp['score'],
+                           evidence=result['evidence'])
+            self.events.append(summary)
+            with (self.output/'unchecked_selection.jsonl').open('a') as stream:
+                stream.write(json.dumps(dumpable(summary))+'\n')
+            context.update(phase='grasped')
+            return result
+
+    def select(self, observation):
+        """Compatibility path using the same four stages without extra inference."""
+        with self.inference_lock:
+            self.segment(observation)
+            self.select_target()
+            self.estimate_pose()
+            return self.estimate_grasp()
 
     def close(self):
         for service in (self.sam3_service, self.grasp_estimator):

@@ -37,7 +37,7 @@ class GraphCommandTests(unittest.TestCase):
     def test_native_validator_rejects_broken_graph_without_creating_output(self):
         path = self.repo / GRAPH
         graph = json.loads(path.read_text())
-        graph['conditional_edges']['select']['mapping']['next'] = 'missing_node'
+        graph['conditional_edges']['cycle']['mapping']['next'] = 'missing_node'
         path.write_text(json.dumps(graph))
         result = self.cli('build-graph')
         self.assertNotEqual(result.returncode, 0)
@@ -51,10 +51,12 @@ class GraphCommandTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('<svg', (out / 'graph.svg').read_text())
         dot = (out / 'graph.dot').read_text()
-        self.assertIn('"advance" -> "select"', dot)
-        self.assertIn('"select" -> "finish"', dot)
+        self.assertIn('"advance" -> "cycle"', dot)
+        self.assertIn('"cycle" -> "finish"', dot)
         html = (out / 'index.html').read_text()
-        for stage in ('select', 'pick', 'transfer_place', 'advance', 'finish'):
+        for stage in ('cycle', 'segment', 'select_target', 'estimate_pose', 'estimate_grasp',
+                      'approach', 'suction', 'lift', 'transfer', 'descend', 'release', 'home',
+                      'advance', 'finish'):
             self.assertIn('warehouse.unchecked.' + stage, html)
         self.assertNotIn('<script src=', html)
 

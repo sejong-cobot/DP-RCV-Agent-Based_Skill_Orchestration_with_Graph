@@ -23,7 +23,26 @@ from kinematics import DOWN, Kinematics
 from planning_scene import cuboid
 
 HERE = Path(__file__).resolve().parent
-STAGES = ('select', 'pick', 'transfer_place', 'advance', 'finish')
+TASK_SKILLS = (
+    ('segment', '01', '목표 후보 분할'),
+    ('select_target', '02', '대상 선정'),
+    ('estimate_pose', '03', '대상 자세 추정'),
+    ('estimate_grasp', '04', '파지 자세 추정'),
+    ('approach', '05', '접근'),
+    ('suction', '06', '흡착'),
+    ('lift', '07', '인양'),
+    ('transfer', '08', '이송'),
+    ('descend', '09', '하강'),
+    ('release', '10', '해제'),
+    ('home', '11', 'HOME 복귀'),
+)
+SKILL_METADATA = {name: {'skill_id': number, 'skill_label': label, 'kind': 'task'}
+                  for name, number, label in TASK_SKILLS}
+SKILL_METADATA.update({name: {'skill_id': None, 'skill_label': label, 'kind': 'control'}
+                       for name, label in (('cycle', '작업 횟수 분기'),
+                                           ('advance', '명령 수행 횟수 증가'),
+                                           ('finish', '종료'))})
+STAGES = ('cycle', *(name for name, _, _ in TASK_SKILLS), 'advance', 'finish')
 
 
 def jsonable(value):
@@ -44,31 +63,45 @@ def append(path, value):
 
 
 def install_skills(policy):
-    """Register only forward task skills; the graph has no diagnostic edges."""
+    """Register README 01–11 separately, plus count/exit control nodes."""
     for name in STAGES:
         def invoke(name=name):
             transfer = len(policy.completed)
             started = time.perf_counter()
-            base = {'skill': name, 'transfer': transfer, 'runtime_verification': 'none'}
+            base = {'skill': name, **SKILL_METADATA[name], 'transfer': transfer,
+                    'runtime_verification': 'none'}
+            policy.active_skill, policy.active_operation = name, name
             append(policy.output / 'atomic_events.jsonl',
                    dict(base, event='start', wall_time_s=time.time()))
             try:
                 result = getattr(policy, name)()
             except Exception as exc:
-                append(policy.output / 'atomic_events.jsonl', dict(base, event='execution_error',
-                       wall_time_s=time.time(), error=str(exc), wall_seconds=time.perf_counter()-started))
+                duration = time.perf_counter() - started
+                failure = dict(base, event='execution_error', operation=policy.active_operation,
+                    wall_time_s=time.time(), error_type=type(exc).__name__, error=str(exc),
+                    wall_seconds=duration, task_success_evaluated=False)
+                policy.failed_skill, policy.failure = name, failure
+                append(policy.output / 'atomic_events.jsonl', failure)
+                append(policy.output / 'stage_timings.jsonl', dict(base, stage=name,
+                    operation=policy.active_operation, wall_seconds=duration,
+                    command_call_completed=False, placement_verified=False,
+                    error_type=type(exc).__name__, error=str(exc)))
                 raise
+            finally:
+                policy.active_skill, policy.active_operation = None, None
             duration = time.perf_counter() - started
             append(policy.output / 'atomic_events.jsonl', dict(base, event='success',
                    wall_time_s=time.time(), wall_seconds=duration,
                    route=result.get('route', 'next'), status_meaning='skill call returned; task not verified'))
-            append(policy.output / 'stage_timings.jsonl', dict(stage=name, transfer=transfer,
+            append(policy.output / 'stage_timings.jsonl', dict(base, stage=name,
                    wall_seconds=duration, command_call_completed=True, placement_verified=False))
             return {'route': 'next', **result}
         policy.tool_registry.register_callable('warehouse.unchecked.' + name, invoke,
-                                              summary='Forward-only ' + name)
+                                              summary=SKILL_METADATA[name]['skill_label'])
     catalog = {'graph': 'graph_unchecked/workflow.json', 'runtime_verification': 'none',
-               'skills': [{'name': name, 'tool': 'warehouse.unchecked.' + name} for name in STAGES],
+               'skills': [{'name': name, 'tool': 'warehouse.unchecked.' + name,
+                           **SKILL_METADATA[name]} for name in STAGES],
+               'failure_semantics': 'Native execution errors by skill; no physical failure detector',
                'disabled': ['candidate_preflight', 'perception_acceptance', 'trajectory_approval',
                             'inflight_reobservation', 'pose_correction', 'placement_verification',
                             'failure_detection', 'recovery'],
@@ -179,6 +212,8 @@ class UncheckedWarehousePolicy:
         self.observed_source_tops, self.observation_requests = [], 0
         self.current, self.last_sensor_state, self.cached = None, {}, {}
         self.trajectory_dispatch_count = 0
+        self.active_skill, self.active_operation = None, None
+        self.failed_skill, self.failure = None, None
         self.initial_home_q = None
         self.clearance = float(recipe['safe_clearance_z'])
         self.slots, self.grid_counts, self.placement_pattern = None, None, None
@@ -265,8 +300,12 @@ class UncheckedWarehousePolicy:
                     'Commissioned payload mass bound; attachment assumed from command, not verified')}
 
     def move(self, position, rotation, *, loaded=False, linear=False, speed=.24, zones=None,
-             orientation_path_weight=None, goal_q=None, departure_contact=False):
+             orientation_path_weight=None, goal_q=None, departure_contact=False, operation=None):
         """Exactly one native request and one dispatch; no telemetry acceptance."""
+        operation = operation or getattr(self, 'active_skill', None) or 'move'
+        skill = getattr(self, 'active_skill', None)
+        skill_context = {'skill': skill, **SKILL_METADATA.get(skill, {})}
+        self.active_operation = operation + '.prepare'
         started = time.perf_counter()
         start_q, start_qd = self.q.copy(), self.qd.copy()
         world = self.world()
@@ -276,24 +315,28 @@ class UncheckedWarehousePolicy:
             names = {row['name'] for row in world}
             payload['source_support_contact'] = {'world_name':
                 selected_name if selected_name in names else 'commissioned_source_pallet'}
+        self.active_operation = operation + '.plan'
         plan = self.curobo_planner.plan(start_q, position, rotation, start_qd=start_qd,
             speed_limit_m_s=speed, joint_velocity_fraction=.35, linear=linear,
             speed_zones=zones, world=world, payload=payload,
             orientation_path_weight=orientation_path_weight, goal_q=goal_q)
         planned = time.perf_counter()
+        self.active_operation = operation + '.record_trajectory'
         folder = self.output / 'trajectory_commands'
         folder.mkdir(exist_ok=True)
         sequence = self.trajectory_dispatch_count
         file = folder / f'request_{sequence:04d}.npz'
         np.savez(file, **{k: plan[k] for k in ('positions', 'velocities', 'accelerations', 'jerks')},
                  start_q=start_q, start_qd=start_qd, goal=np.asarray(position), rotation=np.asarray(rotation))
-        row = {'sequence': sequence, 'transfer': len(self.completed), 'runtime_verification': 'none',
+        row = {**skill_context, 'operation': operation,
+               'sequence': sequence, 'transfer': len(self.completed), 'runtime_verification': 'none',
                'checks_run': [], 'plan_file': str(file.relative_to(self.output)),
                'before_dispatch_wall_time_s': time.time(), 'dispatch_attempted': True,
                'curobo_evidence': plan['curobo_evidence'], 'trajectory_payload_format': 'curobo_v2',
                'payload_attachment_assumed': loaded, 'cartesian_corridor_requested': linear}
         append(folder / 'commands.jsonl', row)
         self.trajectory_dispatch_count += 1
+        self.active_operation = operation + '.execute'
         response = self.request('trajectory', curobo_v2=plan['packet'])
         elapsed = time.perf_counter() - started
         timing = {**row, 'planning_wall_seconds': planned-started,
@@ -302,15 +345,47 @@ class UncheckedWarehousePolicy:
                   'observed_vacuum_ok': response.get('vacuum_ok'),
                   'telemetry_used_for_acceptance': False, 'finished_wall_time_s': time.time()}
         self.motion_records.append(timing)
+        self.active_operation = operation + '.record_timing'
         append(self.output / 'motion_timings.jsonl', timing)
         return response
 
-    def select(self):
+    def cycle(self):
+        """Count gate only: completion never means a verified placement."""
         if len(self.completed) >= self.limit:
             return {'route': 'done', 'commands_completed': len(self.completed)}
+        return {'route': 'next', 'commands_completed': len(self.completed)}
+
+    def segment(self):
+        self.active_operation = 'observe.source_rgbd'
         self.cached = self.request('observe')
         self.observation_requests += 1
-        selected = self.perception.select(self.cached)
+        self.active_operation = 'sam3.segment_text'
+        return self.perception.segment(self.cached)
+
+    def select_target(self):
+        self.active_operation = 'carton.fixed_top_nearest'
+        return self.perception.select_target()
+
+    def estimate_pose(self):
+        self.active_operation = 'foundationpose.register_unchecked'
+        return self.perception.estimate_pose()
+
+    def estimate_grasp(self):
+        self.active_operation = 'graspgen.suction_pose_unchecked'
+        selected = self.perception.estimate_grasp()
+        self.active_operation = 'grasp.prepare_destination'
+        return self._prepare_selected_target(selected)
+
+    def select(self):
+        """Legacy Python helper; the graph registers four independent skills."""
+        gate = self.cycle()
+        if gate['route'] == 'done':
+            return gate
+        self.cached = self.request('observe')
+        self.observation_requests += 1
+        return self._prepare_selected_target(self.perception.select(self.cached))
+
+    def _prepare_selected_target(self, selected):
         self.current = selected['selected']
         self.observed_source_tops = selected['proposals']
         self.selected_proposal_index = selected['selected_proposal_index']
@@ -357,12 +432,21 @@ class UncheckedWarehousePolicy:
         return {'selected_proposal_index': self.selected_proposal_index,
                 'grasp_candidate_id': self.grasp.get('candidate_id'), 'validation_performed': False}
 
-    def pick(self):
+    def approach(self):
         pregrasp = self.pick_tcp[:3, 3].copy()
         pregrasp[2] += .08
-        self.move(pregrasp, self.pick_tcp[:3, :3])
-        self.move(self.pick_tcp[:3, 3], self.pick_tcp[:3, :3], linear=True, speed=.05)
+        self.move(pregrasp, self.pick_tcp[:3, :3], operation='approach.pregrasp')
+        self.move(self.pick_tcp[:3, 3], self.pick_tcp[:3, :3], linear=True, speed=.05,
+                  operation='approach.contact')
+        return {'approach_commanded': True, 'contact_verified': False}
+
+    def suction(self):
+        self.active_operation = 'vacuum_on'
         self.request('vacuum', closed=True)
+        return {'close_vacuum_commanded': True, 'seal_verified': False}
+
+    def lift(self):
+        self.active_operation = 'lift.bind_observed_payload'
         # Closing returns the actual encoder state already used by planning.
         # Express the same observed box in that TCP frame, rather than mixing
         # an ideal grasp command with the measured start of the loaded motion.
@@ -384,10 +468,10 @@ class UncheckedWarehousePolicy:
         lifted[2] = self.clearance
         start = self.kin.fk(self.q)[:3, 3]
         self.move(lifted, self.pick_tcp[:3, :3], loaded=True, linear=True, departure_contact=True,
-                  zones=speed_zones(start, lifted, near_start=True))
-        return {'close_vacuum_commanded': True, 'seal_verified': False}
+                  zones=speed_zones(start, lifted, near_start=True), operation='lift')
+        return {'lift_commanded': True, 'payload_attachment_verified': False}
 
-    def transfer_place(self):
+    def _release_position(self):
         # Release just above the nominal resting pose so the cup contact cover
         # starts clear of the full placed-box obstacle during the return move.
         # This changes the real command; no box geometry is removed or shrunk.
@@ -395,13 +479,26 @@ class UncheckedWarehousePolicy:
         release_gap = float(self.recipe.get('release_gap_m', .010))
         release = self.release_tcp[:3, 3].copy()
         release[2] += release_gap
-        above = release.copy()
+        return release, release_gap
+
+    def transfer(self):
+        above, _ = self._release_position()
         above[2] = self.clearance
-        self.move(above, self.release_tcp[:3, :3], loaded=True)
+        self.move(above, self.release_tcp[:3, :3], loaded=True, operation='transfer')
+        return {'transfer_commanded': True, 'payload_attachment_verified': False}
+
+    def descend(self):
+        release, release_gap = self._release_position()
         start = self.kin.fk(self.q)[:3, 3]
         self.move(release, self.release_tcp[:3, :3], loaded=True, linear=True,
-                  zones=speed_zones(start, release, descent=True))
+                  zones=speed_zones(start, release, descent=True), operation='descend')
+        return {'descent_commanded': True, 'release_gap_m': release_gap, 'placement_verified': False}
+
+    def release(self):
+        self.active_operation = 'vacuum_off'
         self.request('vacuum', closed=False)
+        self.active_operation = 'release.record_commanded_placement'
+        _, release_gap = self._release_position()
         # The return planner uses the commanded release pose as an assumed
         # obstacle immediately. This is not a measurement or placement verdict.
         self.placement_history.append({
@@ -412,15 +509,35 @@ class UncheckedWarehousePolicy:
             'release_gap_m': release_gap,
             'resting_pose_assumed_after_gravity_settling': True,
         })
+        return {'release_commanded': True, 'release_gap_m': release_gap,
+                'placement_verified': False}
+
+    def home(self):
+        self.active_operation = 'home.select_joint_branch'
         # Physically return to one of the commissioned HOME joint branches.
         # The two tool yaw symmetries stay available, without accumulating full
         # wrist turns at the native joint boundary across pick/place cycles.
         home_q = nearest_home_joint_goal(self.initial_home_q, self.q,
                                         self.kin.lower, self.kin.upper)
         home = self.kin.fk(home_q)
-        self.move(home[:3, 3], home[:3, :3], orientation_path_weight=1000., goal_q=home_q)
-        return {'release_commanded': True, 'release_gap_m': release_gap,
-                'placement_verified': False}
+        self.move(home[:3, 3], home[:3, :3], orientation_path_weight=1000., goal_q=home_q,
+                  operation='home')
+        return {'home_commanded': True}
+
+    def pick(self):
+        """Legacy Python helper, not a registered graph skill."""
+        self.approach()
+        result = self.suction()
+        self.lift()
+        return result
+
+    def transfer_place(self):
+        """Legacy Python helper, not a registered graph skill."""
+        self.transfer()
+        self.descend()
+        result = self.release()
+        self.home()
+        return result
 
     def advance(self):
         row = {'transfer': len(self.completed), 'command_sequence_complete': True,
@@ -451,7 +568,8 @@ def run_unchecked(args, recipe):
     policy = None
     report = {'success': False, 'success_semantics': 'Graph command execution only; no physical task claim',
               'runtime_verification': 'none', 'runtime_verified_placements': 0,
-              'task_success_evaluated': False, 'recipe': recipe, 'station': args.station,
+              'task_success_evaluated': False, 'failed_skill': None, 'failure': None,
+              'recipe': recipe, 'station': args.station,
               'requested_transfers': args.limit, 'full_pallet_complete': False, 'events': [],
               'capture_rejections': [], 'payload_alignment_events': [], 'placement_corrections': [],
               'commissioning_events': [], 'preplacement_captures': [], 'verification_captures': [],
@@ -476,6 +594,7 @@ def run_unchecked(args, recipe):
                 report['shutdown_error'] = str(exc)
                 report['success'] = False
             report.update(events=policy.events, command_sequences_completed=len(policy.completed),
+                          failed_skill=policy.failed_skill, failure=policy.failure,
                           grid_counts=jsonable(policy.grid_counts),
                           placement_pattern=jsonable(policy.placement_pattern), model_startup=policy.model_startup,
                           observation_requests=policy.observation_requests,

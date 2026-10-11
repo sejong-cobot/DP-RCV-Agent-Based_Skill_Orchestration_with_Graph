@@ -99,10 +99,13 @@ def test_source_contact_geometry_never_lowers_other_stacks_or_known_pallets():
 def test_actual_gap_graph_has_no_verification_or_recovery_even_with_false_seal(tmp_path):
     p = SimpleNamespace(output=tmp_path, tool_registry=ToolRegistry(), completed=[],
                         last_sensor_state={'vacuum_ok': False}, calls=[], limit=2)
-    for name in ('select', 'pick', 'transfer_place', 'advance', 'finish'):
+    stages = ('cycle', 'segment', 'select_target', 'estimate_pose', 'estimate_grasp',
+              'approach', 'suction', 'lift', 'transfer', 'descend', 'release', 'home',
+              'advance', 'finish')
+    for name in stages:
         def call(name=name):
             p.calls.append(name)
-            if name == 'select':
+            if name == 'cycle':
                 return {'route': 'done' if len(p.completed) == p.limit else 'next'}
             if name == 'advance':
                 p.completed.append({'command_sequence_complete': True, 'placement_verified': False})
@@ -112,7 +115,7 @@ def test_actual_gap_graph_has_no_verification_or_recovery_even_with_false_seal(t
     result = gap.execute(Path(__file__).parent / 'graph_unchecked', p,
                          trace_dir=tmp_path / 'trace', max_node_workers=1, checkpoints='off')
     assert result.success, result.error
-    assert p.calls == ['select', 'pick', 'transfer_place', 'advance'] * 2 + ['select', 'finish']
+    assert p.calls == list(stages[:-1]) * 2 + ['cycle', 'finish']
     assert all(row['placement_verified'] is False for row in p.completed)
     graph = json.loads((Path(__file__).parent / 'graph_unchecked/workflow.json').read_text())
     assert not {'verify', 'recover', 'safe_abort', 'diagnose', 'reobserve'} & set(graph['nodes'])

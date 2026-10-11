@@ -2,20 +2,56 @@
   "version": 3,
   "meta": {
     "name": "warehouse_sam3_curobov2_lift100_unchecked",
-    "description": "Forward-only command graph. No runtime verification, reobservation, correction, failure detector or recovery. Execution completion is not physical success."
+    "description": "README skills 01-11 execute as independent graph nodes with native error attribution. No runtime verification, reobservation, correction, failure detector or recovery. Execution completion is not physical success."
   },
   "nodes": {
-    "select": {
+    "cycle": {
       "type": "subgraph",
-      "ref": "select_skill"
+      "ref": "cycle_skill"
     },
-    "pick": {
+    "segment": {
       "type": "subgraph",
-      "ref": "pick_skill"
+      "ref": "segment_skill"
     },
-    "transfer_place": {
+    "select_target": {
       "type": "subgraph",
-      "ref": "transfer_place_skill"
+      "ref": "select_target_skill"
+    },
+    "estimate_pose": {
+      "type": "subgraph",
+      "ref": "estimate_pose_skill"
+    },
+    "estimate_grasp": {
+      "type": "subgraph",
+      "ref": "estimate_grasp_skill"
+    },
+    "approach": {
+      "type": "subgraph",
+      "ref": "approach_skill"
+    },
+    "suction": {
+      "type": "subgraph",
+      "ref": "suction_skill"
+    },
+    "lift": {
+      "type": "subgraph",
+      "ref": "lift_skill"
+    },
+    "transfer": {
+      "type": "subgraph",
+      "ref": "transfer_skill"
+    },
+    "descend": {
+      "type": "subgraph",
+      "ref": "descend_skill"
+    },
+    "release": {
+      "type": "subgraph",
+      "ref": "release_skill"
+    },
+    "home": {
+      "type": "subgraph",
+      "ref": "home_skill"
     },
     "advance": {
       "type": "subgraph",
@@ -33,24 +69,78 @@
   "edges": [
     [
       "START",
-      "select"
+      "cycle"
     ]
   ],
   "conditional_edges": {
-    "select": {
+    "cycle": {
       "router_field": "exit",
       "mapping": {
-        "next": "pick",
+        "next": "segment",
         "done": "finish"
       }
     },
-    "pick": {
+    "segment": {
       "router_field": "exit",
       "mapping": {
-        "next": "transfer_place"
+        "next": "select_target"
       }
     },
-    "transfer_place": {
+    "select_target": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "estimate_pose"
+      }
+    },
+    "estimate_pose": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "estimate_grasp"
+      }
+    },
+    "estimate_grasp": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "approach"
+      }
+    },
+    "approach": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "suction"
+      }
+    },
+    "suction": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "lift"
+      }
+    },
+    "lift": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "transfer"
+      }
+    },
+    "transfer": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "descend"
+      }
+    },
+    "descend": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "release"
+      }
+    },
+    "release": {
+      "router_field": "exit",
+      "mapping": {
+        "next": "home"
+      }
+    },
+    "home": {
       "router_field": "exit",
       "mapping": {
         "next": "advance"
@@ -59,7 +149,7 @@
     "advance": {
       "router_field": "exit",
       "mapping": {
-        "next": "select"
+        "next": "cycle"
       }
     },
     "finish": {
@@ -70,21 +160,21 @@
     }
   },
   "subgraphs": {
-    "select_skill": {
+    "cycle_skill": {
       "skill": "warehouse_sensor_only",
       "nodes": {
-        "select": {
+        "cycle": {
           "type": "tool",
-          "tool": "warehouse.unchecked.select"
+          "tool": "warehouse.unchecked.cycle"
         }
       },
       "edges": [
         [
           "START",
-          "select"
+          "cycle"
         ],
         [
-          "select",
+          "cycle",
           "END"
         ]
       ],
@@ -96,21 +186,21 @@
         ]
       }
     },
-    "pick_skill": {
+    "segment_skill": {
       "skill": "warehouse_sensor_only",
       "nodes": {
-        "pick": {
+        "segment": {
           "type": "tool",
-          "tool": "warehouse.unchecked.pick"
+          "tool": "warehouse.unchecked.segment"
         }
       },
       "edges": [
         [
           "START",
-          "pick"
+          "segment"
         ],
         [
-          "pick",
+          "segment",
           "END"
         ]
       ],
@@ -121,21 +211,246 @@
         ]
       }
     },
-    "transfer_place_skill": {
+    "select_target_skill": {
       "skill": "warehouse_sensor_only",
       "nodes": {
-        "transfer_place": {
+        "select_target": {
           "type": "tool",
-          "tool": "warehouse.unchecked.transfer_place"
+          "tool": "warehouse.unchecked.select_target"
         }
       },
       "edges": [
         [
           "START",
-          "transfer_place"
+          "select_target"
         ],
         [
-          "transfer_place",
+          "select_target",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "estimate_pose_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "estimate_pose": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.estimate_pose"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "estimate_pose"
+        ],
+        [
+          "estimate_pose",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "estimate_grasp_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "estimate_grasp": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.estimate_grasp"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "estimate_grasp"
+        ],
+        [
+          "estimate_grasp",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "approach_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "approach": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.approach"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "approach"
+        ],
+        [
+          "approach",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "suction_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "suction": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.suction"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "suction"
+        ],
+        [
+          "suction",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "lift_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "lift": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.lift"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "lift"
+        ],
+        [
+          "lift",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "transfer_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "transfer": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.transfer"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "transfer"
+        ],
+        [
+          "transfer",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "descend_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "descend": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.descend"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "descend"
+        ],
+        [
+          "descend",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "release_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "release": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.release"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "release"
+        ],
+        [
+          "release",
+          "END"
+        ]
+      ],
+      "exit": {
+        "router_field": "route",
+        "success_values": [
+          "next"
+        ]
+      }
+    },
+    "home_skill": {
+      "skill": "warehouse_sensor_only",
+      "nodes": {
+        "home": {
+          "type": "tool",
+          "tool": "warehouse.unchecked.home"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "home"
+        ],
+        [
+          "home",
           "END"
         ]
       ],

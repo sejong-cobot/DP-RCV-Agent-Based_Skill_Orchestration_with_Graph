@@ -147,7 +147,7 @@ Zivid RGB-D 관측에서 로봇 동작까지의 흐름을 기능별 스킬과 �
 flowchart TD
     Camera["Zivid RGB-D 관측"]
 
-    subgraph Perception["대상 인지 및 파지 자세 결정 · select"]
+    subgraph Perception["대상 인지 및 파지 자세 결정"]
         S1["01 목표 후보 분할<br/>SAM3"]
         S2["02 대상 선정<br/>규칙 기반 · Agent 연동 예정"]
         S3["03 대상 자세 추정<br/>FoundationPose"]
@@ -165,7 +165,7 @@ flowchart TD
 
     S4 -->|"로봇 기준 end effector 자세"| Approach
 
-    subgraph Motion["계획 및 동작 실행 · pick / transfer_place"]
+    subgraph Motion["계획 및 동작 실행"]
         Approach["05 접근"]
         Suction["06 흡착"]
         Lift["07 인양"]
@@ -200,9 +200,11 @@ flowchart TD
 
 대상 선정은 가장 높은 층의 상자 중 로봇과 가까운 상자를 우선합니다. GraspGen 모델의 직접 입력은 대상 포인트클라우드이며, FoundationPose의 6D 자세는 입력 점군과 출력 파지 자세의 좌표 변환에 사용합니다.
 
-접근·인양·이송·하강·HOME 복귀는 각각 CuRobo v2로 관절 궤적을 계획하고 Isaac Sim에서 실행합니다. 흡착과 해제는 석션 ON/OFF 명령을 실행합니다. 명령 처리 결과는 실제 파지·배치 성공 판정과 구분합니다.
+01–11은 각각 독립된 실행 그래프 스킬입니다. 접근·인양·이송·하강·HOME 복귀는 각 스킬 안에서 CuRobo v2로 관절 궤적을 계획하고 Isaac Sim에서 실행합니다. 접근은 파지 전 대기 위치와 접촉 위치까지 두 번의 이동 명령을 실행합니다. 흡착과 해제는 석션 ON/OFF 명령을 실행합니다.
 
-위 구분은 실패 지점을 명확히 표현하기 위한 README의 기능별 스킬 구분입니다. 현재 실행 그래프에서는 01–04가 `select`, 05–07이 `pick`, 08–11이 `transfer_place`에 해당합니다. 실행 코드는 기존 노드 구성을 유지하며, 스킬별 독립 실행 노드와 실패 기록으로의 분리는 아직 적용하지 않았습니다. 12는 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
+모델 추론·계획·명령 실행 중 오류가 발생하면 해당 스킬에서 중단하고 `skill`, `skill_id`, `skill_label`, `operation`, `error_type`, `error`를 기록합니다. 실행 보고서의 `failed_skill`에서 실패한 스킬을 확인할 수 있습니다. 스킬별 시작·완료·오류는 `atomic_events.jsonl`, 스킬별 소요 시간은 `stage_timings.jsonl`, 이동별 소요 시간은 `motion_timings.jsonl`에 남깁니다.
+
+스킬 완료는 해당 추론 또는 명령 처리가 끝났다는 의미이며, 실제 파지·배치 성공 판정과 구분합니다. 요청한 상자 수만큼 명령 시퀀스를 완료하면 종료합니다. 12 성공·실패 검증은 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
 
 기본 설정은 [organized24.json](configs/organized24.json)입니다. H1 한 대, 카메라 높이 3.2m, 상자 24개(400×300×240mm·3kg)를 사용합니다. 모듈별 입출력은 [모듈 설명](docs/modules.md)에 있습니다.
 
