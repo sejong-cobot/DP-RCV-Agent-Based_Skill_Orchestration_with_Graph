@@ -163,18 +163,24 @@ flowchart TD
     Camera -->|"Depth · 카메라 보정값"| S2
     Camera -->|"RGB-D · 카메라 내부 파라미터"| S3
 
-    S4 -->|"로봇 기준 end effector 자세"| S5
+    S4 -->|"로봇 기준 end effector 자세"| Approach
 
     subgraph Motion["계획 및 동작 실행 · pick / transfer_place"]
-        S5["05 모션 플래닝<br/>CuRobo v2"]
-        Execute["Isaac Sim 로봇 제어<br/>접근 → 흡착 → 인양 → 이송 → 하강 → 해제 → HOME"]
-        S5 -->|"시간별 관절 궤적"| Execute
+        Approach["05 접근"]
+        Suction["06 흡착"]
+        Lift["07 인양"]
+        Transfer["08 이송"]
+        Descend["09 하강"]
+        Release["10 해제"]
+        Home["11 HOME 복귀"]
+
+        Approach --> Suction --> Lift --> Transfer --> Descend --> Release --> Home
     end
 
-    Execute -->|"다음 상자 관측"| Camera
-    Execute -.-> S6["06 성공·실패 검증<br/>Agent 연동 예정"]
+    Home -->|"다음 상자 관측"| Camera
+    Home -.-> Verify["12 성공·실패 검증<br/>Agent 연동 예정"]
 
-    style S6 fill:#f5f5f5,stroke:#999,stroke-dasharray:5 5,color:#666
+    style Verify fill:#f5f5f5,stroke:#999,stroke-dasharray:5 5,color:#666
 ```
 
 | 스킬 | 입력 | 출력 |
@@ -183,12 +189,20 @@ flowchart TD
 | 02 대상 선정<br/>규칙 기반 or Agent | 파지 후보 상자별 고유 ID·크기·위치 및 <br/>우선 순위 선정 규칙 | 파지 후보 상자 우선 순위 및 <br/>파지 대상 상자 고유 ID |
 | 03 대상 자세 추정<br/>FoundationPose | 파지 대상 상자의 RGB-D 마스크 및 <br/>3D 모델 | 파지 대상 상자의 카메라 기준 6D 자세<br/>→ 로봇 기준으로 후처리 |
 | 04 파지 자세 추정<br/>GraspGen | 파지 대상 상자의 pointcloud 및 <br/>로봇 기준 6D 자세 | 석션 그리퍼 기준 파지 자세 후보 및 score<br/>→ 로봇 기준 end effector 자세로 후처리 |
-| 05 모션 플래닝<br/>CuRobo | 로봇의 관절 상태 및 <br/>로봇 기준 end effector 자세 | 시간별 관절 궤적 및 궤적 계획 성공 여부 |
-| 06 성공·실패 검증<br/>규칙 기반 or Agent | 실행 전·후 관측 정보 및 목표·상태 GT | 성공 / 실패 / 판정불가<br/>판정 근거·실패 원인 |
+| 05 접근 | 로봇의 관절 상태, 파지 목표의 로봇 기준 end effector 자세 | 파지 전 대기 위치와 접촉 위치까지의 관절 궤적·동작 명령 처리 결과 |
+| 06 흡착 | 석션 ON 명령 | 흡착 명령 처리 결과 |
+| 07 인양 | 로봇의 관절 상태, 인양 목표 높이, 운반할 상자 정보 | 인양 관절 궤적·동작 명령 처리 결과 |
+| 08 이송 | 로봇의 관절 상태, 배치 지점 상공의 로봇 기준 end effector 자세, 운반할 상자 정보 | 이송 관절 궤적·동작 명령 처리 결과 |
+| 09 하강 | 로봇의 관절 상태, 배치 목표의 로봇 기준 end effector 자세, 운반할 상자 정보 | 하강 관절 궤적·동작 명령 처리 결과 |
+| 10 해제 | 석션 OFF 명령 | 해제 명령 처리 결과 |
+| 11 HOME 복귀 | 로봇의 관절 상태, HOME 목표 관절 자세 | HOME 복귀 관절 궤적·동작 명령 처리 결과 |
+| 12 성공·실패 검증<br/>규칙 기반 or Agent | 실행 전·후 관측 정보 및 목표·상태 GT | 성공 / 실패 / 판정불가<br/>판정 근거·실패 원인 |
 
 대상 선정은 가장 높은 층의 상자 중 로봇과 가까운 상자를 우선합니다. GraspGen 모델의 직접 입력은 대상 포인트클라우드이며, FoundationPose의 6D 자세는 입력 점군과 출력 파지 자세의 좌표 변환에 사용합니다.
 
-실제 실행 그래프에서는 01–04가 `select`에, 05와 로봇 동작 실행이 `pick`·`transfer_place`에 해당합니다. 로봇은 접근 → 흡착 → 인양 → 이송 → 하강 → 해제 → HOME 순서로 움직입니다. 06은 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
+접근·인양·이송·하강·HOME 복귀는 각각 CuRobo v2로 관절 궤적을 계획하고 Isaac Sim에서 실행합니다. 흡착과 해제는 석션 ON/OFF 명령을 실행합니다. 명령 처리 결과는 실제 파지·배치 성공 판정과 구분합니다.
+
+위 구분은 실패 지점을 명확히 표현하기 위한 README의 기능별 스킬 구분입니다. 현재 실행 그래프에서는 01–04가 `select`, 05–07이 `pick`, 08–11이 `transfer_place`에 해당합니다. 실행 코드는 기존 노드 구성을 유지하며, 스킬별 독립 실행 노드와 실패 기록으로의 분리는 아직 적용하지 않았습니다. 12는 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
 
 기본 설정은 [organized24.json](configs/organized24.json)입니다. H1 한 대, 카메라 높이 3.2m, 상자 24개(400×300×240mm·3kg)를 사용합니다. 모듈별 입출력은 [모듈 설명](docs/modules.md)에 있습니다.
 
