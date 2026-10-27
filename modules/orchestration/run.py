@@ -26,6 +26,8 @@ parser.add_argument('--policy-worker-launcher', type=Path,
                     help='Executable receiving the complete worker command for an external compute host')
 parser.add_argument('--human-intervention-config', type=Path,
                     help='Opt-in same-scene keyboard/VR handover configuration')
+parser.add_argument('--action-recording-config', type=Path,
+                    help='Opt-in pre-action logging for one unchecked station')
 parser.add_argument("--stations", type=int, nargs="+", default=[1, 2, 3])
 parser.add_argument("--limit", type=int, default=16)
 parser.add_argument("--source-layout", type=Path,
@@ -115,6 +117,22 @@ parser.add_argument("--fault-case", default=None,
 parser.add_argument("--fault-sensor-trigger", choices=("observation_2", "graph_select", "graph_transport"),
                     default="observation_2", help="Harness-only timing: graph_select preserves commissioning; graph_transport is for held_view_once")
 args = parser.parse_args()
+recording_options = None
+if args.action_recording_config:
+    from action_recording import validate_config
+    try:
+        recording_options = validate_config(json.loads(args.action_recording_config.read_text()))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    if (len(args.stations) != 1 or args.graph_profile != 'unchecked'
+            or args.runtime_verification != 'none' or args.capture_only):
+        parser.error('Action recording requires one unchecked station with runtime-verification none')
+    if args.human_intervention_config:
+        parser.error('Action recording does not support intervention/retry attempt identities')
+    if recording_options['run_id'] != f'{Path(args.output).name}/h{args.stations[0]}':
+        parser.error('Action recording run_id must match output run name and station')
+    if recording_options['data_origin'] != 'recorded':
+        parser.error('Simulator action recording requires data_origin=recorded')
 if args.policy_worker_launcher and not (args.policy_worker_launcher.is_file()
                                        and os.access(args.policy_worker_launcher, os.X_OK)):
     parser.error('--policy-worker-launcher must be an executable file')
@@ -468,6 +486,8 @@ try:
             workspace['calibration_source'] = 'Commissioned fixed cell/pallet/Lift100 geometry, no carton state'
             if human_options:
                 workspace['human_intervention'] = human_options
+            if recording_options is not None:
+                workspace['action_recording'] = recording_options
             recipe_file.write_text(json.dumps(workspace, indent=2) + '\n')
             recipe_args = ['--recipe', str(recipe_file)]
             address = f"/tmp/warehouse-{uuid.uuid4().hex[:12]}.sock"

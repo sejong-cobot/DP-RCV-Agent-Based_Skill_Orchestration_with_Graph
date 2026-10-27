@@ -237,8 +237,19 @@ class UncheckedPerception:
             frame, label, timestamp = context['frame'], context['label'], context['timestamp']
             selected, proposals = context['selected'], context['proposals']
             semantic, pose = context['semantic'], context['pose']
+            recording_candidates = None
             with self._model_phase('graspgen') as service, self.evidence.capture(frame, label, timestamp):
-                grasp = self.call('graspgen.suction_pose_unchecked', service.estimate_unchecked,
+                estimate = service.estimate_unchecked
+                if 'action_recording' in self.recipe:
+                    def estimate(**kwargs):
+                        nonlocal recording_candidates
+                        value = service.estimate_unchecked(**kwargs, record_candidates=True)
+                        # The candidate set belongs to the dedicated action log.
+                        # Strip it before self.call/evidence serialize the normal
+                        # grasp result, so instrumentation does not duplicate it.
+                        recording_candidates = value.pop('recording_candidates')
+                        return value
+                grasp = self.call('graspgen.suction_pose_unchecked', estimate,
                                  frame=frame, obj=selected, label=label, timestamp_s=timestamp)
                 result = dict(selected=selected, proposals=proposals, scene_proposals=proposals,
                               selected_proposal_index=context['selected_proposal_index'],
@@ -258,6 +269,8 @@ class UncheckedPerception:
             with (self.output/'unchecked_selection.jsonl').open('a') as stream:
                 stream.write(json.dumps(dumpable(summary))+'\n')
             context.update(phase='grasped')
+            if recording_candidates is not None:
+                result['recording_candidates'] = recording_candidates
             return result
 
     def select(self, observation):

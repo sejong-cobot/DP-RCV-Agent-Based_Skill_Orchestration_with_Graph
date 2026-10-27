@@ -16,6 +16,8 @@
 
 두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
 
+MLOps 연결에는 선택적으로 [관측·후보·선택 기록](docs/action-recording.md)을 켤 수 있습니다. 행동 전 RGB-D와 전체 흡착 후보를 보존하고 실제 접촉 명령에 선택 ID를 연결합니다. 기본 실행에서는 꺼져 있으며, 동작·물리 성공 판정과는 별도 기록 기능입니다.
+
 ## 환경 설정
 
 **Ubuntu 24.04, CUDA 12.8** 기준으로 진행했습니다.

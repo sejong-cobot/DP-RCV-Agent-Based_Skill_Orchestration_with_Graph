@@ -113,18 +113,22 @@ def sensors_once(plant):
         publish_scene_output(plant)
         render_sensor_pair_once()
         cameras = rig.capture()
+        capture_wall_time_s = time.time()
     finally:
         plant.capture_requested = False
         plant.set_render_products()
     world_to_base = np.eye(4)
     world_to_base[:3, 3] = -plant.bases[plant.active]
     observation = {**telemetry(plant), 'timestamp_s': float(plant.world.current_time),
+        'capture_wall_time_s': capture_wall_time_s,
         'cameras': {name: {'rgb': frame['rgb'], 'depth': frame['depth'],
                           'intrinsics': frame['intrinsics'],
                           'camera_to_base': world_to_base @ frame['camera_to_world']}
                     for name, frame in cameras.items()}}
     _record(plant, 'sensor_captures.jsonl', {
         'station': plant.active, 'timestamp_s': observation['timestamp_s'],
+        'capture_wall_time_s': capture_wall_time_s,
+        'capture_wall_time_scope': 'Host UTC wall clock after rig.capture returned the delivered arrays; native frame age not checked',
         'runtime_verification': 'none', 'freshness_checked': False, 'capture_count': 1,
         'acquisition': 'one_native_paired_render_completion_at_current_physics_time',
         'timestamp_scope': 'Capture simulation/encoder clock; native frame age not checked',

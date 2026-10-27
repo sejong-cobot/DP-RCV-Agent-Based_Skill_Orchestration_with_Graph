@@ -127,9 +127,12 @@ def test_none_sensors_capture_once_without_steps_freshness_or_contract_gate(tmp_
     np.testing.assert_array_equal(result['cameras']['source']['camera_to_base'][:3, 3], [-1., -2., -.85])
     assert result['timestamp_s'] == 17 / 240
     assert not plant.capture_requested
-    assert set(result) == {'cameras', 'joint_positions', 'joint_velocities', 'vacuum_ok', 'timestamp_s'}
+    assert set(result) == {'cameras', 'joint_positions', 'joint_velocities', 'vacuum_ok',
+                           'timestamp_s', 'capture_wall_time_s'}
+    assert isinstance(result['capture_wall_time_s'], float)
     receipt = json.loads((tmp_path / 'sensor_captures.jsonl').read_text())
     assert receipt['freshness_checked'] is False and receipt['capture_count'] == 1
+    assert receipt['capture_wall_time_s'] == result['capture_wall_time_s']
 
 
 def test_none_sensor_render_completes_once_without_advancing_time(monkeypatch):

@@ -149,7 +149,8 @@ def validate_name(name):
     return name
 
 
-def command_for(runtime, run, boxes, profile, bindings, *, gui=True, intervention=None, record_video=None):
+def command_for(runtime, run, boxes, profile, bindings, *, gui=True, intervention=None, record_video=None,
+                action_recording=None):
     if type(boxes) is not int or not 1 <= boxes <= 24:
         raise ValueError('boxes must be an integer in 1..24')
     if intervention and intervention.get('backend') == 'keyboard' and not gui:
@@ -159,6 +160,8 @@ def command_for(runtime, run, boxes, profile, bindings, *, gui=True, interventio
     # runner uses absence of --gui for headless mode and has no --headless flag.
     arguments = [expand(str(value), values) for value in profile['arguments']
                  if str(value) not in ('--gui', '--headless')]
+    from .recording import validate_launch
+    recording = validate_launch(action_recording, run=run, arguments=arguments, intervention=intervention)
     if record_video is False:
         arguments = [value for value in arguments if value not in ('--video', '--record-views')]
     elif record_video is True and '--video' not in arguments:
@@ -167,6 +170,8 @@ def command_for(runtime, run, boxes, profile, bindings, *, gui=True, interventio
         arguments.append('--gui')
     if intervention:
         arguments.extend(['--human-intervention-config', str(runtime / 'intervention.json')])
+    if recording is not None:
+        arguments.extend(['--action-recording-config', str(runtime / 'action_recording.json')])
     return [str(runtime / '.venv-isaac/bin/python'),
             str(runtime / 'examples/isaac_warehouse/launch_trial.py'),
             '--output', str(run), '--timeout-seconds', str(profile['timeout_seconds']),
@@ -196,7 +201,7 @@ def resource_sample():
 
 
 def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
-                   record_video=None):
+                   record_video=None, action_recording=None):
     """Resolve launch inputs without creating a run, checking a GPU, or spawning Isaac."""
     from .graphs import read_build
     name = validate_name(name)
@@ -212,13 +217,15 @@ def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=
             'graph': artifact['path'] if artifact else None,
             'graph_sha256': artifact['sha256'] if artifact else None,
             'command': command_for(runtime, run, boxes, profile, config['bindings'], gui=gui,
-                                   intervention=intervention, record_video=record_video),
+                                   intervention=intervention, record_video=record_video,
+                                   action_recording=action_recording),
             'human_intervention': intervention,
+            'action_recording': action_recording,
             'note': 'Actual launch creates relocated resource views before using these arguments'}
 
 
 def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
-           record_video=None):
+           record_video=None, action_recording=None):
     from .graphs import read_build, install_built_graph
     name = validate_name(name)
     config = load_config(repository)
@@ -231,6 +238,9 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
     profile_path = profile_path or repository / 'configs/organized24.json'
     profile = read_json(profile_path)
     runtime = snapshot / 'graph-as-policy'
+    from .recording import validate_launch
+    action_recording = validate_launch(action_recording, run=run,
+        arguments=profile['arguments'], intervention=intervention)
     if intervention:
         from .intervention import validate
         validate(intervention, runtime=True)
@@ -248,15 +258,20 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
     resources = prepare_resources(snapshot / 'resources', bindings)
     bindings = resources['bindings']
     command = command_for(runtime, run, boxes, profile, bindings, gui=gui,
-                          intervention=intervention, record_video=record_video)
+                          intervention=intervention, record_video=record_video,
+                          action_recording=action_recording)
     # All path/compile checks finish before starting the simulator.
     build = materialize(repository, runtime, bindings, runtime_links=runtime_links(bindings))
+    if action_recording is not None:
+        write_json(runtime / 'action_recording.json', action_recording)
     if intervention:
         from .intervention import prepare
         prepare(runtime, intervention)
     if graph_artifact:
         install_built_graph(runtime, graph_artifact, build)
     run.mkdir(parents=True)
+    if action_recording is not None:
+        write_json(run / 'action_recording.json', action_recording)
     if intervention:
         write_json(run / 'intervention/config.json', intervention)
     source = source_hashes(snapshot)

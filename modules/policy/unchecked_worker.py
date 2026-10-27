@@ -72,8 +72,12 @@ def install_skills(policy):
             base = {'skill': name, **SKILL_METADATA[name], 'transfer': transfer,
                     'runtime_verification': 'none'}
             policy.active_skill, policy.active_operation = name, name
+            wall_time_s = time.time()
+            recorder = getattr(policy, 'action_recorder', None)
+            if recorder is not None and name == 'approach':
+                recorder.assert_pre_action(transfer, wall_time_s)
             append(policy.output / 'atomic_events.jsonl',
-                   dict(base, event='start', wall_time_s=time.time()))
+                   dict(base, event='start', wall_time_s=wall_time_s))
             try:
                 if getattr(policy, 'intervention_options', None):
                     policy.request('intervention_checkpoint', skill=name)
@@ -213,6 +217,13 @@ class UncheckedWarehousePolicy:
         self.conn, self.output, self.recipe = conn, Path(output), recipe
         self.output.mkdir(parents=True, exist_ok=True)
         self.limit, self.station = int(limit), station
+        self.action_recorder = None
+        if 'action_recording' in recipe:
+            if recipe.get('human_intervention'):
+                raise ValueError('Action recording does not support intervention retries; use a separate run')
+            from action_recording import ActionRecorder
+            # Validate the explicit recording contract before loading models.
+            self.action_recorder = ActionRecorder(self.output, recipe['action_recording'], recipe)
         self.kin = Kinematics()
         self.tool_registry = ToolRegistry()
         self.completed, self.events, self.motion_records = [], [], []
@@ -374,6 +385,9 @@ class UncheckedWarehousePolicy:
                'before_dispatch_wall_time_s': time.time(), 'dispatch_attempted': True,
                'curobo_evidence': plan['curobo_evidence'], 'trajectory_payload_format': 'curobo_v2',
                'payload_attachment_assumed': loaded, 'cartesian_corridor_requested': linear}
+        recorder = getattr(self, 'action_recorder', None)
+        if recorder is not None and operation == 'approach.contact':
+            row = recorder.bind_contact(row, position=position, rotation=rotation)
         append(folder / 'commands.jsonl', row)
         self.trajectory_dispatch_count += 1
         self.active_operation = operation + '.execute'
@@ -400,6 +414,10 @@ class UncheckedWarehousePolicy:
         self._release_planner_for_perception()
         self.active_operation = 'observe.source_rgbd'
         self.cached = self.request('observe')
+        available_wall_time_s = time.time()
+        recorder = getattr(self, 'action_recorder', None)
+        if recorder is not None:
+            recorder.begin_observation(len(self.completed), self.cached, available_wall_time_s)
         self.observation_requests += 1
         self.active_operation = 'sam3.segment_text'
         return self.perception.segment(self.cached)
@@ -425,6 +443,10 @@ class UncheckedWarehousePolicy:
             return gate
         self._release_planner_for_perception()
         self.cached = self.request('observe')
+        available_wall_time_s = time.time()
+        recorder = getattr(self, 'action_recorder', None)
+        if recorder is not None:
+            recorder.begin_observation(len(self.completed), self.cached, available_wall_time_s)
         self.observation_requests += 1
         return self._prepare_selected_target(self.perception.select(self.cached))
 
@@ -472,10 +494,19 @@ class UncheckedWarehousePolicy:
         self.selection_events.append(event)
         self.placement_plans.append(event)
         append(self.output / 'selection_events.jsonl', event)
+        recorder = getattr(self, 'action_recorder', None)
+        if recorder is not None:
+            recorder.record_decision(index, selected_pose=self.pick_tcp,
+                                     **selected['recording_candidates'])
         return {'selected_proposal_index': self.selected_proposal_index,
                 'grasp_candidate_id': self.grasp.get('candidate_id'), 'validation_performed': False}
 
     def approach(self):
+        recorder = getattr(self, 'action_recorder', None)
+        if recorder is not None:
+            # Also protect the direct/legacy helper, which bypasses graph
+            # skill registration. Never move toward a missing/stale decision.
+            recorder.assert_pre_action(len(self.completed), time.time())
         pregrasp = self.pick_tcp[:3, 3].copy()
         pregrasp[2] += .08
         self.move(pregrasp, self.pick_tcp[:3, :3], operation='approach.pregrasp')
@@ -600,6 +631,8 @@ class UncheckedWarehousePolicy:
 
     def reset_after_intervention(self):
         """Operator restored the interrupted cycle; invalidate all its planning inputs."""
+        if getattr(self, 'action_recorder', None) is not None:
+            raise ValueError('Action recording does not support intervention retries; use a separate run')
         self.cached = {}
         self.current = None
         self.observed_source_tops = []

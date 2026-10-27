@@ -301,7 +301,7 @@ class SuctionGraspEstimator:
                 raise
             raise GraspGenRuntimeError(f'GraspGen inference infrastructure failed: {exc}') from exc
 
-    def estimate_unchecked(self, frame, obj, *, label, timestamp_s):
+    def estimate_unchecked(self, frame, obj, *, label, timestamp_s, record_candidates=False):
         """One real inference; highest raw learned score, without geometric edits."""
         index = len(self.events)
         event = {'label': label, 'timestamp_s': float(timestamp_s), 'started_wall_time_s': time.time(),
@@ -349,10 +349,23 @@ class SuctionGraspEstimator:
             event.update(selected_candidate_id=selected, selected_attempt=0, selected_score=float(scores[selected]),
                          selected_tcp_pose=contact.tolist(), top_to_tcp=top_to_tcp.tolist(),
                          tcp_to_top=tcp_to_top.tolist(), cup_mask=cups, inference_completed=True)
-            return {'contact_tcp_pose': contact, 'top_to_tcp': top_to_tcp, 'tcp_to_top': tcp_to_top,
-                    'candidate_id': selected, 'attempt': 0, 'score': float(scores[selected]),
-                    'cup_mask': cups, 'event_index': index, 'validation_performed': False,
-                    'backend': 'graspgen raw learned score selection'}
+            result = {'contact_tcp_pose': contact, 'top_to_tcp': top_to_tcp, 'tcp_to_top': tcp_to_top,
+                      'candidate_id': selected, 'attempt': 0, 'score': float(scores[selected]),
+                      'cup_mask': cups, 'event_index': index, 'validation_performed': False,
+                      'backend': 'graspgen raw learned score selection'}
+            if record_candidates:
+                # Preserve the actual generated candidate order and the same
+                # TCP transform used above, without re-running model inference.
+                # This opt-in payload is consumed before perception evidence
+                # serialization; it is not added to the model event archive.
+                result['recording_candidates'] = {
+                    'candidate_poses': np.asarray([
+                        np.asarray(obj['object_pose']) @ np.asarray(candidate) @ FLIP_TO_APPROACH
+                        for candidate in raw]),
+                    'scores': np.asarray(scores).copy(),
+                    'selected_index': selected,
+                }
+            return result
         except Exception as exc:
             event.update(error=str(exc), error_type=type(exc).__name__)
             raise

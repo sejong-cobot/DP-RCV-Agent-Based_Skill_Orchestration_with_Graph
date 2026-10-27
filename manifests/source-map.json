@@ -1012,8 +1012,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/run.py",
       "original_sha256": "d27a86abeaaf3d659f82f3c63c900040c4a1e880b03363adc277be2bd22ee2ea",
-      "template_sha256": "5e56b57a0f7a4619a40631574258bdfb032432fda2c964ef0e7310a66c3a8aaf",
-      "bytes": 35545,
+      "template_sha256": "7ce8fd4bea613322cdfb4a10f6b2afdfd2f5aa76537ca038ff9a612697532fba",
+      "bytes": 40350,
       "tokens": [
         "CACHE_ROOT",
         "HF_CACHE"
@@ -1158,8 +1158,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/suction_grasp.py",
       "original_sha256": "9b497363c9856fc336250c7bd1df346dfdbe8e1b0c93b80e83d8c19520a0a7a0",
-      "template_sha256": "c7bc551fe7462e060d1e580c6a99ee4171fd139e35b4604e0dc7a85b25c9ebc6",
-      "bytes": 32640,
+      "template_sha256": "ddfa53cfc5d81a4cc37f00edba3b9109d7a0ede224e74a2e3934a9a0d0540844",
+      "bytes": 33416,
       "tokens": [
         "DATA_ROOT"
       ]
@@ -1259,8 +1259,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_runtime_verification_none.py",
       "original_sha256": "53bc3c6092d2083ca96014b3144909733a926298df9718595ae71407419f4c0e",
-      "template_sha256": "53bc3c6092d2083ca96014b3144909733a926298df9718595ae71407419f4c0e",
-      "bytes": 16217,
+      "template_sha256": "e51f077f1163513e3223bde72f971600d864bf6da8962eeb29b5baeecc152308",
+      "bytes": 22853,
       "tokens": []
     },
     {
@@ -1336,8 +1336,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_perception.py",
       "original_sha256": "14f0c0cacf18e149cd58b4eba971209000f85d72d25f10b168340a707abffb4c",
-      "template_sha256": "26cd3852609e42cc687c267878121fc45ecf364a236295c043a2952a2b0317bf",
-      "bytes": 13663,
+      "template_sha256": "6044c5d92db7b28a5dc803927731fff4dafb7c74ee125a2e3be4994f9b8eb946",
+      "bytes": 16393,
       "tokens": []
     },
     {
@@ -1347,8 +1347,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_plant.py",
       "original_sha256": "056906cb98eab349e1714ee5461608ba42c06e531e5bce722945d66524b3f74e",
-      "template_sha256": "056906cb98eab349e1714ee5461608ba42c06e531e5bce722945d66524b3f74e",
-      "bytes": 7005,
+      "template_sha256": "52b8f3195e44f3f403abceb14e0d0988270535d9d982d1289699f17ac609900e",
+      "bytes": 11334,
       "tokens": []
     },
     {
@@ -1358,8 +1358,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_worker.py",
       "original_sha256": "e05421556d458f963489a18179cb8be6f60ea2a803afb892610998379fdc5c72",
-      "template_sha256": "31d13708dd01e02592dc825f6dad1e6b61ef3537f40e62d059224e261b2944f9",
-      "bytes": 34131,
+      "template_sha256": "a303daae80714e2b2b737e123f44c4dcef858813ee522a7d8c1ef9bea26a85c9",
+      "bytes": 39912,
       "tokens": []
     },
     {
@@ -2019,6 +2019,33 @@
       "template_sha256": "700cae9d8d026cd0c60d3447b3b2b31d23f39124e4e385447be46422b04737a0",
       "bytes": 2233,
       "tokens": []
+    },
+    {
+      "source": "modules/policy/action_recording.py",
+      "destination": "examples/isaac_warehouse/action_recording.py",
+      "group": "policy",
+      "kind": "text",
+      "template_sha256": "fc34915d02e1cda2443fec7efffa388394e807c648ace34c72127c77229ad7a0",
+      "bytes": 21414,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_action_recording.py",
+      "destination": "examples/isaac_warehouse/test_action_recording.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "template_sha256": "570632f28d6fed80b0024803be044b58498875061a1e5be21aa8dc93cc8b89c7",
+      "bytes": 14197,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_action_recording_bridge.py",
+      "destination": "examples/isaac_warehouse/test_action_recording_bridge.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "template_sha256": "04555581c3a081569c52e61be5c09f4ebe4e7bec423505109edc063876bf9d64",
+      "bytes": 14235,
+      "tokens": []
     }
   ],
   "external_resources": [
@@ -2402,5 +2429,5 @@
     "ZIVID_ASSET_ROOT",
     "ZIVID_REPOSITORY"
   ],
-  "python_file_count": 162
+  "python_file_count": 165
 }

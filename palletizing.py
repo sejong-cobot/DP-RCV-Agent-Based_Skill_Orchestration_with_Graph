@@ -44,6 +44,8 @@ def main():
     run.add_argument('--dry-run', action='store_true', help='Print launch paths/command without starting the simulator or checking dependencies')
     run.add_argument('--record-video', action=argparse.BooleanOptionalAction, default=None,
                      help='Override profile recording; --no-record-video disables video and view recording')
+    run.add_argument('--action-recording-config', type=Path,
+                     help='Opt-in pre-action RGB-D, candidates and contact command logging configuration')
     handover = run.add_mutually_exclusive_group()
     handover.add_argument('--vr-intervention', action='store_true', help='Enable same-scene Quest handover')
     handover.add_argument('--keyboard-intervention', action='store_true', help='Enable same-scene keyboard handover (GUI required)')
@@ -111,6 +113,8 @@ def main():
                     str(warehouse / 'test_camera_topology.py'),
                     str(warehouse / 'test_model_residency.py'),
                     str(warehouse / 'test_scene_output.py'),
+                    str(warehouse / 'test_action_recording.py'),
+                    str(warehouse / 'test_action_recording_bridge.py'),
                     str(warehouse / 'curobo_v2/test_unchecked.py'),
                     str(warehouse / 'curobo_v2/test_zone_retime.py'),
                     str(warehouse / 'curobo_v2/test_native_collision_batches.py'),
@@ -136,16 +140,18 @@ def main():
         if args.action in ('run', 'run-in-simulator'):
             from release_tools.intervention import from_args
             intervention = from_args(ROOT, args)
+            recording = read_json(args.action_recording_config) if args.action_recording_config else None
             name = args.name or datetime.now().strftime('organized24_%Y%m%d_%H%M%S')
             graph = args.graph or (ROOT / '.local/graph' if args.action == 'run-in-simulator' else None)
             if args.dry_run:
                 print(json.dumps(preview_launch(ROOT, name=name, boxes=args.boxes,
                     profile_path=args.profile, graph_path=graph, gui=not args.headless,
-                    intervention=intervention, record_video=args.record_video), indent=2))
+                    intervention=intervention, record_video=args.record_video,
+                    action_recording=recording), indent=2))
                 return 0
             code, output = launch(ROOT, name=name, boxes=args.boxes, profile_path=args.profile,
                                   graph_path=graph, gui=not args.headless, intervention=intervention,
-                                  record_video=args.record_video)
+                                  record_video=args.record_video, action_recording=recording)
             print(json.dumps({'returncode': code, 'run': str(output),
                               'next': f'python3 palletizing.py evaluate --run {output}'}))
             return code
