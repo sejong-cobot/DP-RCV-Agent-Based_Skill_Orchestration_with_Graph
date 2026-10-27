@@ -76,6 +76,27 @@ def test_none_gravity_keeps_arithmetic_but_not_software_effort_or_target_gate():
     np.testing.assert_allclose(model.drive_targets([q], verify=False)[0], expected, atol=1e-12)
 
 
+def test_trajectory_host_timing_excludes_prior_steps_and_stays_outside_policy_telemetry(tmp_path):
+    from unchecked_plant import handle
+    plant, calls = profiled_plant(video=False, stream=False)
+    plant.step(24)  # Startup/idle work must not be charged to the trajectory.
+    plant.output, plant.active = tmp_path, 0
+    plant.joint_velocity_feedforward = False
+    plant.gravity_model = SimpleNamespace(drive_targets=lambda q, **kw: q.copy())
+    targets = []
+    plant._command_drive_target = lambda *args: targets.append(args[1].copy())
+    plant.vacuum_ok = lambda: False
+    result = handle(plant, {'op': 'trajectory', 'positions': np.zeros((48, 6))})
+    audit = json.loads((tmp_path/'motion_audit.jsonl').read_text())
+    assert len(targets) == 49 and plant.tick == 72
+    assert audit['host_timing']['world_step']['calls'] == 48
+    assert audit['host_timing']['world_step']['wall_seconds'] == pytest.approx(.048)
+    assert audit['host_timing']['gui_render_step']['calls'] == 0
+    assert audit['executed_simulation_seconds'] == pytest.approx(.2)
+    assert audit['real_time_factor'] > 0
+    assert set(result) == {'joint_positions', 'joint_velocities', 'vacuum_ok'}
+
+
 def test_none_sensors_capture_once_without_steps_freshness_or_contract_gate(tmp_path, monkeypatch):
     import unchecked_plant
     calls = []
@@ -272,6 +293,102 @@ def test_none_contact_callback_records_physics_without_cup_pose_classification()
                                'classification_performed': False,
                                'contact_points_world_m': [[1., 2., 3.]],
                                'measured_joint_positions': {'H1': [0.] * 6}}]
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+def test_contact_records_preserve_norm_sum_offsets_and_strict_threshold(dtype):
+    from unchecked_plant import record_contacts
+
+    plant = SimpleNamespace(tick=37, contacts=[], robots=[
+        SimpleNamespace(get_joint_positions=lambda: np.arange(6.))])
+    paths = {1: '/World/Stations/H1/Robot/link_6', 2: '/World/Stations/H1/Cartons/Box0'}
+    rng = np.random.default_rng(3)
+    impulses = rng.normal(size=(64, 3)).astype(dtype)
+    impulses *= np.asarray(.01 / np.linalg.norm(impulses, axis=1), dtype=dtype)[:, None]
+    impulses[:3] = [[0., 0., np.nextafter(dtype(.01), dtype(0.))],
+                    [0., 0., dtype(.01)], [0., 0., np.nextafter(dtype(.01), dtype(np.inf))]]
+    data = [SimpleNamespace(impulse=value, position=rng.normal(size=3).astype(dtype))
+            for value in impulses]
+    headers = [SimpleNamespace(actor0=1, actor1=2, contact_data_offset=i, num_contact_data=1)
+               for i in range(len(data))]
+    record_contacts(plant, headers, data, paths.__getitem__)
+    expected = [dict(time=37/240, bodies=[paths[1], paths[2]],
+        impulse_Ns=float(np.linalg.norm(point.impulse)), classification=None,
+        classification_performed=False, measured_joint_positions={'H1': list(np.arange(6.))},
+        contact_points_world_m=[np.asarray(point.position, dtype=float).tolist()])
+        for point in data if float(np.linalg.norm(point.impulse)) > .01]
+    assert plant.contacts == expected
+    # Opposite impulses must add their magnitudes, rather than cancel.
+    data = [SimpleNamespace(impulse=np.full(3, 99.), position=np.zeros(3)),
+            SimpleNamespace(impulse=np.array([.006, 0., 0.]), position=np.ones(3)),
+            SimpleNamespace(impulse=np.array([-.006, 0., 0.]), position=np.full(3, 2.))]
+    record_contacts(plant, [SimpleNamespace(actor0=1, actor1=2,
+        contact_data_offset=1, num_contact_data=2)], data, paths.__getitem__)
+    assert plant.contacts[-1]['impulse_Ns'] == .012
+    assert plant.contacts[-1]['contact_points_world_m'] == [[1.]*3, [2.]*3]
+
+
+def test_contact_path_cache_keeps_current_encoders_points_time_and_event_order():
+    from unchecked_plant import record_contacts
+
+    reads = []
+    q = np.arange(6.)
+    paths = {1: '/World/Stations/H1/Robot/link_6', 2: '/World/Stations/H1/Cartons/Box0',
+             3: '/World/Floor', 4: '/World/Stations/H1/Cartons/Box1'}
+    def resolve(actor):
+        reads.append(actor)
+        return paths[actor]
+    plant = SimpleNamespace(tick=1, contacts=[], robots=[
+        SimpleNamespace(get_joint_positions=lambda: q)])
+    header = SimpleNamespace(actor0=1, actor1=2, contact_data_offset=0, num_contact_data=1)
+    other = SimpleNamespace(actor0=3, actor1=4, contact_data_offset=999, num_contact_data=10)
+    point = SimpleNamespace(impulse=np.array([0., 0., .7]), position=np.array([1., 2., 3.]))
+    record_contacts(plant, [other, header, header], [point], resolve)
+    assert reads == [3, 4, 1, 2] and len(plant.contacts) == 2
+    q[:] = 8.
+    point.position[:] = 9.
+    plant.tick = 25
+    reverse = SimpleNamespace(actor0=2, actor1=1, contact_data_offset=0, num_contact_data=1)
+    record_contacts(plant, [header, reverse], [point], resolve)
+    assert reads == [3, 4, 1, 2, 2, 1]
+    assert plant.contacts[0]['measured_joint_positions']['H1'] == list(np.arange(6.))
+    assert plant.contacts[0]['contact_points_world_m'] == [[1., 2., 3.]]
+    assert plant.contacts[2]['measured_joint_positions']['H1'] == [8.]*6
+    assert plant.contacts[2]['contact_points_world_m'] == [[9.]*3]
+    assert plant.contacts[2]['time'] == 25/240
+    assert plant.contacts[3]['bodies'] == [paths[2], paths[1]]
+    assert plant.contacts[0]['bodies'] is not plant.contacts[1]['bodies']
+
+
+def test_contact_native_vectors_never_enter_numpy_array_protocol():
+    from unchecked_plant import record_contacts
+
+    class NativeVector:
+        def __init__(self, values): self.values = values
+        def __getitem__(self, index): return self.values[index]
+        def __array__(self, *args, **kwargs): raise AssertionError('Native vector array conversion')
+    plant = SimpleNamespace(tick=3, contacts=[], robots=[
+        SimpleNamespace(get_joint_positions=lambda: np.zeros(6))])
+    header = SimpleNamespace(actor0='/World/Stations/H1/Robot/link_6',
+        actor1='/World/Stations/H1/Cartons/Box0', contact_data_offset=0, num_contact_data=1)
+    point = SimpleNamespace(impulse=NativeVector([.3, .4, 0.]), position=NativeVector([1., 2., 3.]))
+    record_contacts(plant, [header], [point], lambda actor: actor)
+    assert plant.contacts[0]['impulse_Ns'] == .5
+    assert plant.contacts[0]['contact_points_world_m'] == [[1., 2., 3.]]
+
+
+def test_checked_contact_callback_retains_existing_pedestal_filter(monkeypatch):
+    import unchecked_plant
+
+    monkeypatch.setattr(unchecked_plant, 'record_contacts', forbidden)
+    cls = plant_class(PhysicsSchemaTools=SimpleNamespace(intToSdfPath=lambda path: path))
+    plant = cls.__new__(cls)
+    plant.runtime_verification = 'full'
+    plant.contacts = []
+    header = SimpleNamespace(actor0='/World/Stations/H1/Robot/base_link',
+        actor1='/World/Stations/H1/Pedestal/Support')
+    plant.audit_contact([header], None)
+    assert plant.contacts == []
 
 
 @pytest.mark.parametrize('extension', [.12, .3])

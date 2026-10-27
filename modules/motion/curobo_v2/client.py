@@ -134,7 +134,8 @@ def _jsonable(value):
 
 class CuroboV2Client:
     def __init__(self, python=DEFAULT_PYTHON, output=None, robot_config=None,
-                 startup_timeout_s=600., plan_timeout_s=30., runtime_verification='full', **kwargs):
+                 startup_timeout_s=600., plan_timeout_s=30., runtime_verification='full',
+                 cuda_visible_devices=None, **kwargs):
         if kwargs:raise ValueError('Unknown native planner configuration: '+str(list(kwargs)))
         if runtime_verification not in ('full','none'):raise ValueError('Unknown runtime verification mode')
         self.runtime_verification=runtime_verification
@@ -152,6 +153,8 @@ class CuroboV2Client:
                  XDG_CACHE_HOME='@@CACHE_ROOT@@',
                  WARP_CACHE_PATH='@@CACHE_ROOT@@/warp-curobo',
                  TORCHINDUCTOR_CACHE_DIR='@@CACHE_ROOT@@/torchinductor-curobo')
+        if cuda_visible_devices is not None:
+            env['CUDA_VISIBLE_DEVICES'] = str(cuda_visible_devices)
         self.process=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.log,
                                       text=True,bufsize=1,env=env)
         try:self.ready=self._read(timeout_s=startup_timeout_s)

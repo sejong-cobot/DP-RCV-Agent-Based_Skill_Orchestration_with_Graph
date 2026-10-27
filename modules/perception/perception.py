@@ -666,16 +666,26 @@ class Perception(_module.Perception):
         depth = np.asarray(frame["depth"], dtype=np.float32)
         intrinsics = frame["intrinsics"]
         v, u = np.indices(depth.shape, dtype=np.float32)
-        camera = np.stack(
-            [
-                (u - intrinsics[0, 2]) * depth / intrinsics[0, 0],
-                (v - intrinsics[1, 2]) * depth / intrinsics[1, 1],
-                depth,
-            ],
-            axis=-1,
-        )
+        d, u, v = (value.reshape(-1) for value in (depth, u, v))
+        x = (u - intrinsics[0, 2]) * d / intrinsics[0, 0]
+        y = (v - intrinsics[1, 2]) * d / intrinsics[1, 1]
         transform = frame["camera_to_base"]
-        return camera @ transform[:3, :3].T + transform[:3, 3]
+        dtype = np.result_type(x.dtype, y.dtype, d.dtype, transform.dtype)
+        x, y, z = (value.astype(dtype, copy=False) for value in (x, y, d))
+        # Compute in contiguous coordinate planes: short-axis matrix products
+        # and interleaved column writes are expensive in the A100 CPU runtime.
+        # Include every term to retain invalid-depth semantics.
+        coordinates = [((x * transform[axis, 0] + y * transform[axis, 1])
+                        + z * transform[axis, 2]) + transform[axis, 3]
+                       for axis in range(3)]
+        planes = np.stack(coordinates, axis=0).reshape(3, *depth.shape).transpose(1, 2, 0)
+        result = np.empty((*depth.shape, 3), dtype=dtype)
+        if result.size:
+            # C-order byte packing avoids NumPy's strided assignment loop.
+            # Return the original writable, contiguous layout so downstream
+            # evidence hashing does not repeatedly convert the planar view.
+            memoryview(result).cast('B')[:] = planes.tobytes(order='C')
+        return result
 
     @staticmethod
     def restore_top_component_holes(xyz, valid, mask):

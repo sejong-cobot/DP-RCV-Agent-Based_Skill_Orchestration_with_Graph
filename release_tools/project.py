@@ -149,16 +149,24 @@ def validate_name(name):
     return name
 
 
-def command_for(runtime, run, boxes, profile, bindings, *, gui=True):
+def command_for(runtime, run, boxes, profile, bindings, *, gui=True, intervention=None, record_video=None):
     if type(boxes) is not int or not 1 <= boxes <= 24:
         raise ValueError('boxes must be an integer in 1..24')
+    if intervention and intervention.get('backend') == 'keyboard' and not gui:
+        raise ValueError('Keyboard intervention requires the simulator GUI')
     values = dict(bindings, RUNTIME_ROOT=str(runtime))
     # The public display mode takes precedence over profile flags. The native
     # runner uses absence of --gui for headless mode and has no --headless flag.
     arguments = [expand(str(value), values) for value in profile['arguments']
                  if str(value) not in ('--gui', '--headless')]
+    if record_video is False:
+        arguments = [value for value in arguments if value not in ('--video', '--record-views')]
+    elif record_video is True and '--video' not in arguments:
+        arguments.append('--video')
     if gui:
         arguments.append('--gui')
+    if intervention:
+        arguments.extend(['--human-intervention-config', str(runtime / 'intervention.json')])
     return [str(runtime / '.venv-isaac/bin/python'),
             str(runtime / 'examples/isaac_warehouse/launch_trial.py'),
             '--output', str(run), '--timeout-seconds', str(profile['timeout_seconds']),
@@ -187,7 +195,8 @@ def resource_sample():
     return sample
 
 
-def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
+                   record_video=None):
     """Resolve launch inputs without creating a run, checking a GPU, or spawning Isaac."""
     from .graphs import read_build
     name = validate_name(name)
@@ -202,11 +211,14 @@ def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=
     return {'executed': False, 'dependencies_checked': False, 'run': str(run), 'gui': gui,
             'graph': artifact['path'] if artifact else None,
             'graph_sha256': artifact['sha256'] if artifact else None,
-            'command': command_for(runtime, run, boxes, profile, config['bindings'], gui=gui),
+            'command': command_for(runtime, run, boxes, profile, config['bindings'], gui=gui,
+                                   intervention=intervention, record_video=record_video),
+            'human_intervention': intervention,
             'note': 'Actual launch creates relocated resource views before using these arguments'}
 
 
-def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
+           record_video=None):
     from .graphs import read_build, install_built_graph
     name = validate_name(name)
     config = load_config(repository)
@@ -219,6 +231,9 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
     profile_path = profile_path or repository / 'configs/organized24.json'
     profile = read_json(profile_path)
     runtime = snapshot / 'graph-as-policy'
+    if intervention:
+        from .intervention import validate
+        validate(intervention, runtime=True)
     # Isaac Sim requires X11/XWayland on Linux and otherwise silently forces
     # --no-window, even when WAYLAND_DISPLAY is available.
     if gui and sys.platform.startswith('linux') and not os.environ.get('DISPLAY'):
@@ -232,15 +247,21 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
         raise ValueError('Dependency setup check failed: ' + json.dumps(failed or setup_report))
     resources = prepare_resources(snapshot / 'resources', bindings)
     bindings = resources['bindings']
-    command = command_for(runtime, run, boxes, profile, bindings, gui=gui)
+    command = command_for(runtime, run, boxes, profile, bindings, gui=gui,
+                          intervention=intervention, record_video=record_video)
     # All path/compile checks finish before starting the simulator.
     build = materialize(repository, runtime, bindings, runtime_links=runtime_links(bindings))
+    if intervention:
+        from .intervention import prepare
+        prepare(runtime, intervention)
     if graph_artifact:
         install_built_graph(runtime, graph_artifact, build)
     run.mkdir(parents=True)
+    if intervention:
+        write_json(run / 'intervention/config.json', intervention)
     source = source_hashes(snapshot)
     write_json(run / 'source_manifest.json', source)
-    write_json(run / 'profile.json', profile)
+    write_json(run / 'profile.json', {**profile, 'record_video_override': record_video})
     write_json(run / 'setup_check.json', setup_report)
     receipt = {'started_utc': utc(), 'command': command, 'runtime': str(runtime),
                'launcher_sha256': file_hash(Path(__file__)),

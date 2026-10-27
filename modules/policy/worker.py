@@ -969,7 +969,8 @@ class WarehousePolicy:
             from curobo_v2.client import CuroboV2Client
             python = self.recipe.get('curobo_python',
                                      '@@CUROBO_PYTHON@@')
-            self.curobo_planner = CuroboV2Client(python, self.output / 'curobo_v2')
+            self.curobo_planner = CuroboV2Client(python, self.output / 'curobo_v2',
+                cuda_visible_devices=self.recipe.get('curobo_cuda_visible_devices'))
         return self.curobo_planner
 
     def plan_with_payload(self, *args, loaded, support_contact_role=None, **kwargs):

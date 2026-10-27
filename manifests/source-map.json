@@ -1916,6 +1916,109 @@
       "template_sha256": "4dea99bfaa016e21bc860d73f344236bd1e5c4977d1a9a8fd32f822b500ae1be",
       "bytes": 7353,
       "tokens": []
+    },
+    {
+      "source": "modules/intervention/human_intervention.py",
+      "destination": "examples/isaac_warehouse/human_intervention.py",
+      "group": "intervention",
+      "kind": "text",
+      "template_sha256": "59a0bfd2225e95bed5e2778f8e826c17b684b7475cffa52ed45bfb77aeff94e9",
+      "bytes": 12855,
+      "tokens": []
+    },
+    {
+      "source": "modules/intervention/vr_intervention.py",
+      "destination": "examples/isaac_warehouse/vr_intervention.py",
+      "group": "intervention",
+      "kind": "text",
+      "template_sha256": "dec6cbee551e6c00295de2f3b21281a724484291393d30ec79f2b32454162da3",
+      "bytes": 6792,
+      "tokens": []
+    },
+    {
+      "source": "modules/intervention/keyboard_intervention.py",
+      "destination": "examples/isaac_warehouse/keyboard_intervention.py",
+      "group": "intervention",
+      "kind": "text",
+      "tokens": [],
+      "template_sha256": "d31fbbd372adb3a82daad888c325fd61ee181869861980fd480ea40c8aa23037",
+      "bytes": 11503
+    },
+    {
+      "source": "modules/motion/curobo_v2/native_self_collision.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/native_self_collision.py",
+      "group": "motion/curobo_v2",
+      "kind": "text",
+      "template_sha256": "cadda89ada808459021adaffda3c8ab740053776163a6c9bd01f63d27c9ecc6c",
+      "bytes": 2485,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/curobo_v2/test_native_self_collision.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/test_native_self_collision.py",
+      "group": "policy_tests/curobo_v2",
+      "kind": "text",
+      "template_sha256": "410fb0e20ba3a8e3f7e3102f0ae56831d267ff21fc9867f60f797cd4e6c763f2",
+      "bytes": 4500,
+      "tokens": [
+        "CUROBO_REPOSITORY"
+      ]
+    },
+    {
+      "source": "modules/policy_tests/test_model_residency.py",
+      "destination": "examples/isaac_warehouse/test_model_residency.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "template_sha256": "eee0b95706b3467a530d1a5f78e044b11be3817427b7a7e28f4fa2956f99dd24",
+      "bytes": 6995,
+      "tokens": []
+    },
+    {
+      "source": "modules/simulation/scene_output.py",
+      "destination": "examples/isaac_warehouse/scene_output.py",
+      "group": "simulation",
+      "kind": "text",
+      "template_sha256": "8624a8b91d06f0c65d0c904921fdeb1b2b1b1bd36a9576c0a138bb069f70fbfb",
+      "bytes": 2489,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_scene_output.py",
+      "destination": "examples/isaac_warehouse/test_scene_output.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "template_sha256": "71644aadd61dbae5a538d122d7857da14c85071e236926cad9d8ce4b81803e22",
+      "bytes": 10000,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/curobo_v2/test_zone_retime.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/test_zone_retime.py",
+      "group": "policy_tests/curobo_v2",
+      "kind": "text",
+      "template_sha256": "59ead180fcc12cb931945b32f88f63ec136166ebff3ce9199cf1a64472aac709",
+      "bytes": 4970,
+      "tokens": []
+    },
+    {
+      "source": "modules/motion/curobo_v2/native_convergence.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/native_convergence.py",
+      "group": "motion/curobo_v2",
+      "kind": "text",
+      "template_sha256": "519d949a2bf36a3a314890c44f88a0a7ee0b7144b81ed49ce49aec7d7e8a5b9d",
+      "bytes": 3471,
+      "tokens": []
+    },
+    {
+      "source": "modules/perception/foundationpose_mesh.py",
+      "destination": "examples/isaac_warehouse/foundationpose_mesh.py",
+      "group": "perception",
+      "kind": "text",
+      "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/foundationpose_mesh.py",
+      "original_sha256": "700cae9d8d026cd0c60d3447b3b2b31d23f39124e4e385447be46422b04737a0",
+      "template_sha256": "700cae9d8d026cd0c60d3447b3b2b31d23f39124e4e385447be46422b04737a0",
+      "bytes": 2233,
+      "tokens": []
     }
   ],
   "external_resources": [
@@ -2299,5 +2402,5 @@
     "ZIVID_ASSET_ROOT",
     "ZIVID_REPOSITORY"
   ],
-  "python_file_count": 151
+  "python_file_count": 162
 }

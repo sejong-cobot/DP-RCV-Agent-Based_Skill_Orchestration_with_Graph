@@ -94,3 +94,49 @@ def test_step_profile_is_created_lazily_for_unmodified_plant_constructors():
     del plant._step_profile
     plant.step(1)
     assert plant.step_profile_summary['components']['world_step']['calls'] == 1
+
+
+def test_gui_keeps_native_input_alive_without_video_or_extra_physics_steps():
+    plant, calls = profiled_plant(video=False, stream=False)
+    plant.gui_enabled = True
+    plant.step(240)
+    assert len([c for c in calls if c[0] == 'physics']) == 240
+    assert len([c for c in calls if c[0] == 'render']) > 0
+    assert plant.tick == 240 and plant.frames == 0
+    rows = plant.step_profile_summary['components']
+    assert rows['world_render']['calls'] == rows['video_frame']['calls'] == 0
+    assert rows['gui_render_step']['calls'] > 0
+    assert rows['gui_render_external']['calls'] == 0
+
+
+def test_manual_gui_and_video_render_share_one_wall_clock_budget():
+    from step_profile import StepProfile
+    plant, calls = profiled_plant(video=False, stream=False)
+    now = [0.]
+    plant._step_profile = StepProfile(clock=lambda: now[0])
+    plant.gui_enabled = True
+    assert plant.render_gui_if_due()
+    assert not plant.render_gui_if_due(in_step=True)
+    now[0] = .049
+    assert not plant.render_gui_if_due()
+    now[0] = .051
+    assert plant.render_gui_if_due(in_step=True)
+    now[0] = .08
+    plant.render_scene('world_render')
+    now[0] = .10
+    assert not plant.render_gui_if_due()
+    assert not plant.render_gui_if_due(in_step=True)
+    assert len([c for c in calls if c[0] == 'render']) == 3
+    assert plant.tick == 0  # Rendering never advances the physics clock.
+    rows = plant.step_profile_summary['components']
+    assert rows['gui_render_external']['calls'] == rows['gui_render_step']['calls'] == 1
+    assert rows['world_render']['calls'] == 1
+
+
+def test_gui_render_failure_preserves_exception_and_does_not_claim_a_completed_frame():
+    plant, _ = profiled_plant(video=False, stream=False, fail='render')
+    plant.gui_enabled = True
+    with pytest.raises(RuntimeError, match='boundary failure: render'):
+        plant.render_gui_if_due()
+    assert getattr(plant, '_last_render_started_s', None) is None
+    assert plant.step_profile_summary['components']['gui_render_external']['calls'] == 1

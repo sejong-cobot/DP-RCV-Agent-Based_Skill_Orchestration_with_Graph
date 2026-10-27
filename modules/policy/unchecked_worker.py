@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from gap_core.tools import ToolRegistry
 from scipy.spatial.transform import Rotation
+from human_intervention import InterventionRequested, execute_with_interventions
 
 import gap
 from kinematics import DOWN, Kinematics
@@ -74,13 +75,21 @@ def install_skills(policy):
             append(policy.output / 'atomic_events.jsonl',
                    dict(base, event='start', wall_time_s=time.time()))
             try:
+                if getattr(policy, 'intervention_options', None):
+                    policy.request('intervention_checkpoint', skill=name)
                 result = getattr(policy, name)()
             except Exception as exc:
                 duration = time.perf_counter() - started
-                failure = dict(base, event='execution_error', operation=policy.active_operation,
+                interrupted = isinstance(exc, InterventionRequested)
+                failure = dict(base, event='interrupted' if interrupted else 'execution_error', operation=policy.active_operation,
                     wall_time_s=time.time(), error_type=type(exc).__name__, error=str(exc),
                     wall_seconds=duration, task_success_evaluated=False)
-                policy.failed_skill, policy.failure = name, failure
+                if not interrupted:
+                    policy.failed_skill, policy.failure = name, failure
+                options = getattr(policy, 'intervention_options', None)
+                if options and (interrupted or options.get('trigger', 'both') in ('both', 'error')):
+                    policy.intervention_pending = {**failure,
+                        'cause': 'user_request' if interrupted else 'execution_error'}
                 append(policy.output / 'atomic_events.jsonl', failure)
                 append(policy.output / 'stage_timings.jsonl', dict(base, stage=name,
                     operation=policy.active_operation, wall_seconds=duration,
@@ -200,7 +209,6 @@ def speed_zones(start, goal, *, descent=False, near_start=False):
 class UncheckedWarehousePolicy:
     def __init__(self, conn, output, recipe, limit, station=0):
         from unchecked_perception import UncheckedPerception
-        from curobo_v2.client import CuroboV2Client, DEFAULT_PYTHON
 
         self.conn, self.output, self.recipe = conn, Path(output), recipe
         self.output.mkdir(parents=True, exist_ok=True)
@@ -214,31 +222,63 @@ class UncheckedWarehousePolicy:
         self.trajectory_dispatch_count = 0
         self.active_skill, self.active_operation = None, None
         self.failed_skill, self.failure = None, None
+        self.intervention_options = recipe.get('human_intervention')
+        self.intervention_pending = None
+        self.intervention_history = []
+        self._cycle_placement_start = 0
         self.initial_home_q = None
         self.clearance = float(recipe['safe_clearance_z'])
         self.slots, self.grid_counts, self.placement_pattern = None, None, None
         self.perception = UncheckedPerception(self.output / 'perception', recipe)
+        self.model_residency = recipe.get('model_residency', 'resident')
         self.curobo_planner = None
+        self._planner_sessions = 0
         self.model_startup = None
         install_skills(self)
         started = time.perf_counter()
         try:
             perception_ready = self.perception.prewarm_models()
-            self.curobo_planner = CuroboV2Client(
-                python=recipe.get('curobo_python', DEFAULT_PYTHON),
-                output=self.output / 'curobo_v2', runtime_verification='none')
+            planner_ready = {'deferred_until_skill': True}
+            if self.model_residency != 'phased':
+                planner_ready = self._ensure_planner().ready
             self.model_startup = {'wall_seconds': time.perf_counter()-started,
+                                  'model_residency': self.model_residency,
                                   'perception': perception_ready,
-                                  'curobo_v2': self.curobo_planner.ready,
-                                  'scope': 'Cold startup included in total process wall time'}
+                                  'curobo_v2': planner_ready,
+                                  'scope': 'In phased mode cold startup is charged to each using skill; otherwise included here'}
             (self.output / 'model_startup.json').write_text(json.dumps(jsonable(self.model_startup), indent=2)+'\n')
         except Exception:
             self.close()
             raise
 
+    def _ensure_planner(self):
+        if self.curobo_planner is None:
+            from curobo_v2.client import CuroboV2Client, DEFAULT_PYTHON
+
+            index = self._planner_sessions
+            folder = (self.output / 'curobo_v2' if index == 0 else
+                      self.output / 'curobo_sessions' / f'session_{index:04d}')
+            started = time.perf_counter()
+            self.curobo_planner = CuroboV2Client(
+                python=self.recipe.get('curobo_python', DEFAULT_PYTHON),
+                output=folder, runtime_verification='none',
+                cuda_visible_devices=self.recipe.get('curobo_cuda_visible_devices'))
+            self._planner_sessions += 1
+            append(self.output / 'planner_startups.jsonl', dict(session=index,
+                output=str(folder), wall_seconds=time.perf_counter()-started,
+                ready=self.curobo_planner.ready))
+        return self.curobo_planner
+
+    def _release_planner_for_perception(self):
+        if getattr(self, 'model_residency', 'resident') == 'phased' and self.curobo_planner is not None:
+            self.curobo_planner.close()
+            self.curobo_planner = None
+
     def request(self, op, **kwargs):
         self.conn.send({'op': op, **kwargs})
         response = self.conn.recv()
+        if response.get('intervention_requested'):
+            raise InterventionRequested(response.get('error', 'User requested intervention'))
         if not response.get('ok'):
             raise RuntimeError(response.get('error', 'Command adapter did not return executable data'))
         value = response['data']
@@ -316,7 +356,7 @@ class UncheckedWarehousePolicy:
             payload['source_support_contact'] = {'world_name':
                 selected_name if selected_name in names else 'commissioned_source_pallet'}
         self.active_operation = operation + '.plan'
-        plan = self.curobo_planner.plan(start_q, position, rotation, start_qd=start_qd,
+        plan = self._ensure_planner().plan(start_q, position, rotation, start_qd=start_qd,
             speed_limit_m_s=speed, joint_velocity_fraction=.35, linear=linear,
             speed_zones=zones, world=world, payload=payload,
             orientation_path_weight=orientation_path_weight, goal_q=goal_q)
@@ -351,11 +391,13 @@ class UncheckedWarehousePolicy:
 
     def cycle(self):
         """Count gate only: completion never means a verified placement."""
+        self._cycle_placement_start = len(getattr(self, 'placement_history', []))
         if len(self.completed) >= self.limit:
             return {'route': 'done', 'commands_completed': len(self.completed)}
         return {'route': 'next', 'commands_completed': len(self.completed)}
 
     def segment(self):
+        self._release_planner_for_perception()
         self.active_operation = 'observe.source_rgbd'
         self.cached = self.request('observe')
         self.observation_requests += 1
@@ -381,6 +423,7 @@ class UncheckedWarehousePolicy:
         gate = self.cycle()
         if gate['route'] == 'done':
             return gate
+        self._release_planner_for_perception()
         self.cached = self.request('observe')
         self.observation_requests += 1
         return self._prepare_selected_target(self.perception.select(self.cached))
@@ -546,6 +589,7 @@ class UncheckedWarehousePolicy:
                'commanded_payload_pose': self.desired_top.tolist(),
                'dimensions_m': np.asarray(self.current['size']).tolist()}
         self.completed.append(row)
+        self._cycle_placement_start = len(self.placement_history)
         self.events.append(row)
         append(self.output / 'command_completions.jsonl', row)
         return {'commands_completed': len(self.completed), 'placement_verified': False}
@@ -553,6 +597,19 @@ class UncheckedWarehousePolicy:
     def finish(self):
         return {'commands_completed': len(self.completed), 'runtime_verified_placements': 0,
                 'task_success_evaluated': False}
+
+    def reset_after_intervention(self):
+        """Operator restored the interrupted cycle; invalidate all its planning inputs."""
+        self.cached = {}
+        self.current = None
+        self.observed_source_tops = []
+        self.selected_proposal_index = None
+        self.placement_history = self.placement_history[:self._cycle_placement_start]
+        self.perception._selection_context = None
+        for name in ('pick_tcp', 'release_tcp', 'grasp_tcp_to_top', 'desired_top', 'destination', 'grasp'):
+            self.__dict__.pop(name, None)
+        self.failed_skill, self.failure = None, None
+        self.intervention_pending = None
 
     def close(self):
         if getattr(self, 'curobo_planner', None) is not None:
@@ -576,11 +633,21 @@ def run_unchecked(args, recipe):
               'motion_settling_events': [], 'recovery_events': [], 'tracking_lifetimes': []}
     try:
         policy = UncheckedWarehousePolicy(conn, output, recipe, args.limit, args.station)
-        result = gap.execute(HERE / 'graph_unchecked', policy, trace_dir=output / 'transfer',
-                             max_node_workers=1, checkpoints='off')
+        if policy.intervention_options:
+            result, phases = execute_with_interventions(policy,
+                lambda attempt: gap.execute(HERE / 'graph_unchecked', policy,
+                    trace_dir=output / f'transfer_attempt_{attempt:03d}',
+                    max_node_workers=1, checkpoints='off'))
+        else:
+            result = gap.execute(HERE / 'graph_unchecked', policy, trace_dir=output / 'transfer',
+                                 max_node_workers=1, checkpoints='off')
+            phases = None
         report.update(success=result.success, phases=[{'mode': 'forward_command_sequence',
                       'success': result.success, 'seconds': result.duration_s,
                       'error': str(result.error) if result.error else None}])
+        if phases is not None:
+            report['phases'] = phases
+            report['intervention_history'] = policy.intervention_history
         if result.error:
             report['error'] = str(result.error)
     except Exception as exc:
