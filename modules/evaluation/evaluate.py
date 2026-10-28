@@ -46,6 +46,29 @@ def read_json(path, default=None):
     return json.loads(path.read_text()) if path.is_file() else default
 
 
+def policy_observation_fields_allowed(policy):
+    """Check declared field names, including the optional capture receipt clock.
+
+    The host capture-completion time is recording metadata, not simulator
+    object truth. Keep the original required observations and exact camera
+    fields; any other field, duplicate or malformed declaration fails closed.
+    This does not certify observation values or clock authenticity.
+    """
+    if not isinstance(policy, dict):
+        return False
+    fields = []
+    for name in ('observation_fields', 'camera_fields'):
+        values = policy.get(name)
+        if (not isinstance(values, list)
+                or any(not isinstance(value, str) for value in values)
+                or len(values) != len(set(values))):
+            return False
+        fields.append(set(values))
+    required = {'cameras', 'joint_positions', 'joint_velocities', 'vacuum_ok', 'timestamp_s'}
+    return (fields[0] in (required, required | {'capture_wall_time_s'})
+            and fields[1] == {'rgb', 'depth', 'intrinsics', 'camera_to_base'})
+
+
 def recorded_pallet_center(station, name, geometry=None):
     imported = recorded_source_layout(station, geometry)
     if name == "source" and imported:
@@ -648,8 +671,6 @@ def evaluate_station(station, state, policy, requested_count, limits, geometry=N
         expected_by_id.get(item["index"], item).get("initial_quaternion_wxyz", [1, 0, 0, 0])
         if id(item) in source_ids else None) for item in objects]
     events = policy.get("events", []) if policy else []
-    expected_obs = {"cameras", "joint_positions", "joint_velocities", "vacuum_ok", "timestamp_s"}
-    expected_camera = {"rgb", "depth", "intrinsics", "camera_to_base"}
     checks = {
         "all_source_objects_accounted_for" if imported else "all_16_objects_accounted_for":
         len(objects) == expected_count and len({item["index"] for item in objects}) == expected_count
@@ -678,11 +699,7 @@ def evaluate_station(station, state, policy, requested_count, limits, geometry=N
                 "physical_transfer_count_matches_request": len(placed) == requested_count,
                 "policy_verified_event_count_matches_request": len(events) == requested_count
                 and all(v.get("success") for v in events),
-                "policy_only_allowed_observation_fields": bool(
-                    policy
-                    and set(policy.get("observation_fields", [])) == expected_obs
-                    and set(policy.get("camera_fields", [])) == expected_camera
-                ),
+                "policy_only_allowed_observation_fields": policy_observation_fields_allowed(policy),
                 "policy_imported_no_simulator_modules": bool(
                     policy and not policy.get("simulator_modules_loaded", ["missing report"])
                 ),

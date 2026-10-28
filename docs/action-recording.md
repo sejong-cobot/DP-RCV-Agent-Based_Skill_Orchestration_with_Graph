@@ -42,6 +42,14 @@ python3 -m palletops verify-observations --db .local/record-trial.sqlite3 \
 
 Observation URIs are absolute `file:///` paths. When recording on another host, audit on that host or preserve the exact path in offline storage; do not rewrite historical decision bytes. Physical outcome evaluation and label review remain separate. Recording alone does not make a dataset ready for training.
 
+## Offline evaluation metadata
+
+The evaluator accepts the original observation field set and that same set with the optional `capture_wall_time_s` capture-completion timestamp. Required sensor fields and the four camera fields remain mandatory; unrelated extra fields, including simulator object truth, are still rejected. The actual field list remains visible in the policy report.
+
+Unchecked scene construction records the SHA-256 of the exact source bytes it parses. This supplies the existing offline source-fidelity check with provenance; it does not add an online acceptance gate or send source inventory to the policy. Earlier runs that stored a null source hash or used an evaluator predating the timestamp contract retain their original evaluation results.
+
+A valid placement, the integrated offline evaluation and an approved learning label are separate results. Collection can propose placement success from saved geometry while a metadata check fails or a label awaits review. Neither metadata compatibility nor collection approves a label or verifies the complete suction/transport task.
+
 ## Validation
 
 `python3 palletizing.py check-policy` includes recorder and bridge CPU tests. They exercise actual candidate transforms, default-disabled equivalence, before-motion chronology, exact contact matching, stale transfers, disk corruption and immutable restarts. The companion MLOps `tools/check_upstream_recording.py` checks producer output against the real ingestion, artifact verification and binding contracts using explicitly synthetic inputs. These checks do not launch the simulator or models.

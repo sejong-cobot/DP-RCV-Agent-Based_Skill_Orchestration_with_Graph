@@ -115,6 +115,7 @@ def main():
                     str(warehouse / 'test_scene_output.py'),
                     str(warehouse / 'test_action_recording.py'),
                     str(warehouse / 'test_action_recording_bridge.py'),
+                    str(warehouse / 'test_evaluation_metadata.py'),
                     str(warehouse / 'curobo_v2/test_unchecked.py'),
                     str(warehouse / 'curobo_v2/test_zone_retime.py'),
                     str(warehouse / 'curobo_v2/test_native_collision_batches.py'),

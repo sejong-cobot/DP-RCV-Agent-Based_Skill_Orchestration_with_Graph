@@ -485,8 +485,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/evaluate.py",
       "original_sha256": "d1800a6b34a49983b04f83b27cbc7b733bafa1ffa1ca00945a56ba1e7aa77835",
-      "template_sha256": "d1800a6b34a49983b04f83b27cbc7b733bafa1ffa1ca00945a56ba1e7aa77835",
-      "bytes": 49120,
+      "template_sha256": "870b824acd5e78444cc6f0fcde3c69359964caee299ba1bfca3f5925adbc832f",
+      "bytes": 49849,
       "tokens": []
     },
     {
@@ -496,8 +496,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/evaluate_online_placement.py",
       "original_sha256": "97a35f9bededa581bd9c53ba62440dd3660b2dbf48552674fe00689048a2ab39",
-      "template_sha256": "97a35f9bededa581bd9c53ba62440dd3660b2dbf48552674fe00689048a2ab39",
-      "bytes": 11678,
+      "template_sha256": "23dc2c2c215301fc3be4e17ae08ef56826b97b24334e96b9a5cf8889a27cade3",
+      "bytes": 11435,
       "tokens": []
     },
     {
@@ -1070,8 +1070,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/source_layout.py",
       "original_sha256": "7c4494701752b8ee962a8ab38dfdad0d59174db80343da7f483faa78d565b8d4",
-      "template_sha256": "7c4494701752b8ee962a8ab38dfdad0d59174db80343da7f483faa78d565b8d4",
-      "bytes": 28188,
+      "template_sha256": "24c815beb37440d68e71797b65f73a3623815b9a0e32e0458ea09480d4f8264f",
+      "bytes": 28391,
       "tokens": []
     },
     {
@@ -2046,6 +2046,15 @@
       "template_sha256": "04555581c3a081569c52e61be5c09f4ebe4e7bec423505109edc063876bf9d64",
       "bytes": 14235,
       "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_evaluation_metadata.py",
+      "destination": "examples/isaac_warehouse/test_evaluation_metadata.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "template_sha256": "966326ab54ee3859e5c4800631e25f7183fe88405c71cc51b80c6da5a4b39082",
+      "bytes": 7021,
+      "tokens": []
     }
   ],
   "external_resources": [
@@ -2429,5 +2438,5 @@
     "ZIVID_ASSET_ROOT",
     "ZIVID_REPOSITORY"
   ],
-  "python_file_count": 165
+  "python_file_count": 166
 }
