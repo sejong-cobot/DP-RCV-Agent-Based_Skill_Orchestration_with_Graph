@@ -242,7 +242,9 @@ class NativeLoadedLinearOrientation:
 
 
 class LeanNativePlanner:
-    def __init__(self, output, robot_config=None):
+    def __init__(self, output, robot_config=None, *, planner_objective='legacy'):
+        if planner_objective not in ('legacy', 'cycle_time'):
+            raise ValueError('Unknown native planner objective')
         import torch
         import curobo.runtime as runtime
         from curobo.motion_planner import MotionPlanner, MotionPlannerCfg
@@ -263,6 +265,7 @@ class LeanNativePlanner:
         self.GoalToolPose, self.SceneCfg = GoalToolPose, SceneCfg
         self.Criteria = ToolPoseCriteria
         self.kin = Kinematics()
+        self.planner_objective = planner_objective
         self.sequence = 0
         config_path = Path(robot_config) if robot_config else build_robot_config(
             self.output/'robot', runtime_verification='none')
@@ -292,6 +295,12 @@ class LeanNativePlanner:
         # enforces the complete payload box against every world cuboid.
         self.payload_world = NativePayloadWorldRollout(self.planner)
         self.native_orientation = NativeLoadedLinearOrientation(self.planner)
+        self.native_motion_objective = None
+        if planner_objective == 'cycle_time':
+            from .native_motion_objective import NativeMotionTimeObjective
+            self.native_motion_objective = NativeMotionTimeObjective(self.planner)
+            self.native_motion_objective.update(joint_velocity_limits=self.kin.velocity*.35,
+                                                speed_limit_m_s=.24)
         self.attachments = NativeAttachments(self.planner, PAYLOAD)
         self.dynamics_rollouts = apply_canonical_inertials_unchecked(
             self.planner, self.robot_config['robot_cfg']['kinematics']['urdf_path'])
@@ -332,6 +341,9 @@ class LeanNativePlanner:
             'native_collision_batch_warmup': self.native_collision_batches,
             'native_self_collision_builds': self.native_self_collision,
             'native_convergence_stopping': self.native_stopping.receipt(),
+            'planner_objective': planner_objective,
+            'native_motion_objective': (None if self.native_motion_objective is None else
+                                        self.native_motion_objective.receipt()),
             'scope': 'Native model initialization and warmup only; no independent acceptance or source verification.'}
         (self.output/'ready.json').write_text(json.dumps(self.ready, indent=2)+'\n')
 
@@ -455,6 +467,11 @@ class LeanNativePlanner:
             'goal_q': self.tensor(joint_goal).reshape(1,1,6),
             'native_pose_solve': self.native_pose_solve}
         self.native_timing.begin(loaded=request['payload'] is not None)
+        motion_objective = getattr(self, 'native_motion_objective', None)
+        if motion_objective is not None:
+            motion_objective.update(
+                joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'],
+                speed_limit_m_s=request['speed_limit_m_s'], active=not request['linear'])
         if getattr(self, 'native_stopping', None) is not None:
             self.native_stopping.begin()
         result = solve_native_once(self.planner, native_goal, current, **options)
@@ -543,6 +560,8 @@ class LeanNativePlanner:
             'native_time_margin_epsilon': NATIVE_TIME_MARGIN,
             'native_maximum_trajectory_dt': NATIVE_MAXIMUM_DT,
             'native_timing_reserve': self.native_timing.receipt(),
+            'planner_objective': getattr(self, 'planner_objective', 'legacy'),
+            'native_motion_objective': None if motion_objective is None else motion_objective.receipt(),
             'native_convergence_stopping': (self.native_stopping.receipt()
                 if getattr(self, 'native_stopping', None) is not None else None),
             'ik_goal_seed_policy': IK_GOAL_SEED_POLICY,
@@ -578,6 +597,7 @@ class LeanNativePlanner:
         response = {'status': 'success', 'plan_id': plan_id, 'plan_file': str(path),
             'start_position': first[:3,3].tolist(), 'motion_timing': {
                 'effective_speed_limit_m_s': request['speed_limit_m_s'],
+                'planner_objective': getattr(self, 'planner_objective', 'legacy'),
                 'joint_velocity_fraction': request['joint_velocity_fraction'], 'planner_mode': 'curobo_v2',
                 'runtime_verification': 'none', 'commanded_motion_sim_seconds': len(data['positions'])*DT},
             'evidence': evidence}

@@ -54,6 +54,8 @@ parser.add_argument("--seed", type=int, default=1)
 parser.add_argument("--physics-threads", type=int, default=0)
 parser.add_argument('--scene-updates', choices=('physics', 'render'), default='physics',
                     help='Publish USD every physics step or at render/motion boundaries in unchecked execution')
+parser.add_argument('--scene-profile', choices=('warehouse', 'h1-debug'), default='warehouse',
+                    help='Full warehouse or H1 only, with the same H1 inventory and room collision geometry')
 parser.add_argument("--capture-only", action="store_true")
 parser.add_argument("--video", action="store_true")
 parser.add_argument("--record-views", action="store_true",
@@ -154,6 +156,12 @@ if args.record_views and (not args.video or len(args.stations) != 1):
     parser.error("--record-views requires --video and exactly one --stations value")
 if args.camera_topology == "active-pair" and len(args.stations) != 1:
     parser.error("--camera-topology active-pair requires one active station")
+if args.scene_profile == 'h1-debug' and (args.stations != [1] or args.camera_topology != 'active-pair'):
+    parser.error('--scene-profile h1-debug requires --stations 1 and --camera-topology active-pair')
+try:
+    recipe_options(args)
+except ValueError as error:
+    parser.error(str(error))
 if args.persistent_pose_tracking and (len(args.stations) != 1 or args.pose_backend != "foundationpose"):
     parser.error("Persistent tracking requires one station and FoundationPose")
 if not 0.1 <= args.tracking_stream_hz <= 2.:
@@ -397,7 +405,11 @@ try:
         runtime_verification=args.runtime_verification,
         gui=args.gui,
         scene_updates=args.scene_updates,
+        scene_profile=args.scene_profile,
     )
+    report['scene_profile'] = plant.scene_profile_metadata
+    report['layout']['instantiated_station_indices'] = plant.scene_profile_metadata['instantiated_station_indices']
+    report['motion_configuration']['planner_objective'] = args.planner_objective
     report['runtime_verification'] = args.runtime_verification
     report['presentation_configuration'] = {
         'gui': args.gui, 'gui_refresh_hz': 20. if args.gui else 0.,

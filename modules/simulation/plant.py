@@ -1,4 +1,4 @@
-"""Seven-robot warehouse. Only this process imports USD and PhysX."""
+"""Warehouse or H1 debug cell. Only this process imports USD and PhysX."""
 
 import hashlib
 import json
@@ -54,7 +54,8 @@ class WarehousePlant:
                  initial_home_station_indices=None, camera_topology="all",
                  camera_station_indices=None, joint_velocity_feedforward=False,
                  lift100=False, lift100_extension_m=.120, lift100_visual_asset=None,
-                 runtime_verification='full', gui=False, scene_updates='physics'):
+                 runtime_verification='full', gui=False, scene_updates='physics',
+                 scene_profile='warehouse'):
         from layout import (
             A0912_BASES,
             BOX_SIZE,
@@ -64,7 +65,14 @@ class WarehousePlant:
             PALLET_SIZE,
             carton_centers,
             pallet_center,
+            scene_profile_configuration,
         )
+        self.scene_profile_metadata = scene_profile_configuration(
+            scene_profile, camera_topology=camera_topology,
+            camera_station_indices=camera_station_indices,
+            home_station_indices=initial_home_station_indices,
+            source_layout=source_layout, lift100=lift100)
+        self.scene_profile = scene_profile
         if runtime_verification not in ('full', 'none'):
             raise ValueError('Unknown runtime verification mode')
         self.runtime_verification = runtime_verification
@@ -88,10 +96,15 @@ class WarehousePlant:
             from lift100 import lift100_configuration, lift100_pallet_clearance
             from lift100_scene import build_lift100, bundled_lift100_asset
 
-            lift100_visual_asset = (bundled_lift100_asset(ROOT) if lift100_visual_asset is None
-                                    else Path(lift100_visual_asset))
-            if not lift100_visual_asset.is_file():
-                raise FileNotFoundError(lift100_visual_asset)
+            if scene_profile == 'h1-debug':
+                # The existing dimensioned proxy keeps the same support
+                # envelope without loading the optional manufacturer mesh.
+                lift100_visual_asset = None
+            else:
+                lift100_visual_asset = (bundled_lift100_asset(ROOT) if lift100_visual_asset is None
+                                        else Path(lift100_visual_asset))
+                if not lift100_visual_asset.is_file():
+                    raise FileNotFoundError(lift100_visual_asset)
             h1_source = (self.source_layout if self.source_layout
                          and self.source_layout['station_index'] == 0 else None)
             self.lift100_metadata = lift100_configuration(
@@ -129,7 +142,8 @@ class WarehousePlant:
             raise ValueError("Joint velocity feedforward must be boolean")
         self.joint_velocity_feedforward = joint_velocity_feedforward
         self.camera_station_indices = station_camera_indices(
-            camera_topology, len(H2017_BASES), camera_station_indices)
+            camera_topology, len(self.scene_profile_metadata['instantiated_station_indices']),
+            camera_station_indices)
         self.active = self.camera_station_indices[0]
         self.video_native_frames = {}
         self.contacts = []
@@ -149,11 +163,12 @@ class WarehousePlant:
         self.stage.DefinePrim("/World", "Xform")
         self.stage.SetDefaultPrim(self.stage.GetPrimAtPath("/World"))
         self.materials = make_materials(self.stage)
-        build_room(self.stage, self.materials)
+        build_room(self.stage, self.materials, scene_profile=scene_profile)
         self.robots, self.grippers, self.bases, self.boxes, self.box_meta = [], [], [], [], []
         hasset = DATA / "outputs/final/h2017_vision_assets/h2017_six_cup_pbr.usdc"
         aasset = DATA / "assets/warehouse/a0912_stationary.usdc"
-        for i, base in enumerate(H2017_BASES):
+        for i in self.scene_profile_metadata['instantiated_station_indices']:
+            base = H2017_BASES[i]
             base = np.asarray(base, dtype=float)
             if len(base) == 2:
                 base = np.r_[base, H2017_BASE_Z]
@@ -173,9 +188,10 @@ class WarehousePlant:
                 self.world.scene.add(SingleArticulation(path, name=f"h2017_{i + 1}"))
             )
             self.grippers.append(GripperView(paths=path + "/SurfaceGripper"))
-            workspace_ring(
-                self.stage, station + "/Envelope", base[:2], 1.7, self.materials["yellow"]
-            )
+            if scene_profile == 'warehouse':
+                workspace_ring(
+                    self.stage, station + "/Envelope", base[:2], 1.7, self.materials["yellow"]
+                )
             for name, key in [("Source", "source"), ("Target", "destination")]:
                 imported = (self.source_layout if self.source_layout
                             and self.source_layout["station_index"] == i and key == "source" else {})
@@ -211,7 +227,8 @@ class WarehousePlant:
                     }
                 )
         self.idle_robots = []
-        for i, base in enumerate(A0912_BASES):
+        for i in self.scene_profile_metadata['idle_robot_indices']:
+            base = A0912_BASES[i]
             base = np.asarray(base, dtype=float)
             if len(base) == 2:
                 base = np.r_[base, 0.0]
@@ -228,6 +245,13 @@ class WarehousePlant:
                 1.2,
                 self.materials["blue"],
             )
+        self.scene_profile_metadata.update(
+            instantiated_h2017_count=len(self.robots),
+            instantiated_a0912_count=len(self.idle_robots),
+            instantiated_carton_count=len(self.boxes),
+            carton_count_by_station={str(i): sum(row['station'] == i for row in self.box_meta)
+                                    for i in self.scene_profile_metadata['instantiated_station_indices']},
+        )
         for p in self.stage.Traverse():
             if p.IsA(UsdPhysics.RevoluteJoint) and "/Stations/" in str(p.GetPath()):
                 drive = UsdPhysics.DriveAPI.Get(p, "angular")
@@ -256,6 +280,8 @@ class WarehousePlant:
         self._create_cameras(sensor_resolution=sensor_resolution, seed=seed,
                              camera_mount=camera_mount, camera_height_m=camera_height_m,
                              observation_top_z_m=observation_top_z_m)
+        if scene_profile == 'h1-debug' and self.gui_enabled:
+            self._set_debug_view()
         self.world.reset()
         from initial_posture import station_home_joints
 
@@ -301,6 +327,16 @@ class WarehousePlant:
                 macro_block_size=16,
             )
         self.set_render_products()
+
+    def _set_debug_view(self):
+        """Frame H1 in the GUI without allocating another sensor or render product."""
+        from isaacsim.core.utils.viewports import set_camera_view
+
+        set_camera_view(eye=np.array([5.1, -2.4, 3.6]),
+                        target=np.array([2.15, 1.8, .9]))
+        # The viewport utility can return without a window during startup;
+        # this records the request, not evidence of a displayed frame.
+        self.scene_profile_metadata['gui_view_request'] = 'h1_workcell_perspective'
 
     def _create_cameras(self, *, sensor_resolution, seed, camera_mount,
                         camera_height_m, observation_top_z_m):

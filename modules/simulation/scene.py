@@ -45,8 +45,19 @@ def box(stage, path, size, position, mat, collision=True):
     return prim
 
 
-def build_room(stage, mats):
-    """Inside clear dimensions exactly 6 x 12 x 3.5 metres, floor z=0."""
+def build_room(stage, mats, *, scene_profile="warehouse"):
+    """Retain the commissioned collision room; hide its shell for H1 debugging."""
+    if scene_profile not in ("warehouse", "h1-debug"):
+        raise ValueError("Unknown scene profile")
+    def room_box(path, size, position, mat):
+        prim = box(stage, path, size, position, mat)
+        if scene_profile == "h1-debug":
+            # Visibility affects rendering only. Removing the collider would
+            # disagree with the unchanged commissioned planning world.
+            UsdGeom.Imageable(prim).CreateVisibilityAttr("invisible")
+        return prim
+
+    # Inside clear dimensions exactly 6 x 12 x 3.5 metres, floor z=0.
     box(stage, "/World/Room/Floor", [6.30, 12.30, 0.15], [3, 6, -0.075], mats["floor"])
     for name, size, pos in [
         ("West", [0.15, 12.30, 3.5], [-0.075, 6, 1.75]),
@@ -57,9 +68,9 @@ def build_room(stage, mats):
         ("DoorHeader", [1.4, 0.15, 1.15], [4.55, -0.075, 2.925]),
         ("Ceiling", [6.30, 12.30, 0.10], [3, 6, 3.55]),
     ]:
-        box(stage, f"/World/Room/{name}", size, pos, mats["wall"])
+        room_box(f"/World/Room/{name}", size, pos, mats["wall"])
     # Closed door completes the room collision boundary; panels show its opening.
-    box(stage, "/World/Room/Door", [1.36, 0.045, 2.32], [4.55, -0.025, 1.16], mats["metal"])
+    room_box("/World/Room/Door", [1.36, 0.045, 2.32], [4.55, -0.025, 1.16], mats["metal"])
     dome = UsdLux.DomeLight.Define(stage, "/World/Lighting/Dome")
     dome.CreateIntensityAttr(180.0)
     for col, x in enumerate((1.5, 4.5)):
@@ -73,7 +84,7 @@ def build_room(stage, mats):
             light.CreateColorTemperatureAttr(4500.0)
     # Flush-mounted service cabinets remain outside the robot work regions.
     for i, y in enumerate((3.55, 7.15, 10.75)):
-        box(stage, f"/World/Room/Controller{i}", [0.34, 0.50, 0.70], [0.19, y, 0.55], mats["metal"])
+        room_box(f"/World/Room/Controller{i}", [0.34, 0.50, 0.70], [0.19, y, 0.55], mats["metal"])
 
 
 def contact_material(stage, values):

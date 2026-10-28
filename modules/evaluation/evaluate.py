@@ -46,6 +46,54 @@ def read_json(path, default=None):
     return json.loads(path.read_text()) if path.is_file() else default
 
 
+def scene_contract(result):
+    """Resolve an explicit scene scope without inferring missing stations away.
+
+    Historical runs without a scene declaration retain all three working
+    stations. A debug declaration is accepted only with its exact H1 inventory,
+    preserved room collision geometry and the matching recorded layout.
+    Actual USD prims and carton states are checked separately below.
+    """
+    if not isinstance(result, dict):
+        raise ValueError('Scene result must be an object')
+    layout = result.get('layout', {})
+    if not isinstance(layout, dict):
+        raise ValueError('Scene layout must be an object')
+    if 'scene_profile' not in result:
+        indices = layout.get('instantiated_station_indices', [0, 1, 2])
+        if (not isinstance(indices, list) or any(type(i) is not int for i in indices)
+                or indices != [0, 1, 2]):
+            raise ValueError('Reduced scene inventory requires an explicit scene profile')
+        return {'profile': 'warehouse', 'instantiated_station_indices': [0, 1, 2],
+                'idle_robot_indices': [0, 1, 2, 3], 'explicit': False}
+    profile = result['scene_profile']
+    if (not isinstance(profile, dict)
+            or profile.get('schema') != 'warehouse_scene_profile_v1'
+            or profile.get('profile') not in ('warehouse', 'h1-debug')):
+        raise ValueError('Unknown or malformed scene profile')
+    debug = profile['profile'] == 'h1-debug'
+    stations, idle = ([0], []) if debug else ([0, 1, 2], [0, 1, 2, 3])
+    for key, expected in (('instantiated_station_indices', stations), ('idle_robot_indices', idle)):
+        values = profile.get(key)
+        if (not isinstance(values, list) or any(type(i) is not int for i in values)
+                or values != expected):
+            raise ValueError(f'Scene profile {key} differs from the declared inventory')
+    layout_indices = layout.get('instantiated_station_indices')
+    if (not isinstance(layout_indices, list) or any(type(i) is not int for i in layout_indices)
+            or layout_indices != stations):
+        raise ValueError('Scene profile and layout station inventories differ')
+    if (profile.get('retained_room_collision') is not True
+            or profile.get('room_collision_geometry') != 'unchanged'
+            or profile.get('source_cartons') != 'unchanged_for_instantiated_stations'):
+        raise ValueError('Scene profile must preserve room collisions and active source cartons')
+    if debug and (result.get('requested_stations') != [1]
+                  or any(type(i) is not int for i in result.get('requested_stations', []))
+                  or result.get('camera_topology') != 'active-pair'):
+        raise ValueError('H1 debug evaluation requires station 1 and the active camera pair')
+    return {'profile': profile['profile'], 'instantiated_station_indices': stations,
+            'idle_robot_indices': idle, 'explicit': True}
+
+
 def policy_observation_fields_allowed(policy):
     """Check declared field names, including the optional capture receipt clock.
 
@@ -397,7 +445,10 @@ def environment_audit(output):
 
     output = Path(output)
     path = output / "ready.usdc"
-    recorded_layout = read_json(output / "result.json", {}).get("layout", {})
+    result = read_json(output / "result.json", {})
+    contract = scene_contract(result)
+    station_indices = contract['instantiated_station_indices']
+    recorded_layout = result.get("layout", {})
     initial = read_json(output / "ready_evaluator.json", [])
     recorded_carton_size = recorded_layout.get(
         "carton_size_m", initial[0].get("dimensions_m") if initial else None
@@ -407,7 +458,7 @@ def environment_audit(output):
         return {"pass": False, "checks": {"ready_asset_exists": False}, "error": str(path)}
     stage = Usd.Stage.Open(str(path))
     cache = UsdGeom.BBoxCache(
-        Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]
+        Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render], False, True,
     )
     xforms = UsdGeom.XformCache()
 
@@ -421,7 +472,22 @@ def environment_audit(output):
     h_roots = [stage.GetPrimAtPath(f"/World/Stations/H{i}/Robot") for i in range(1, 4)]
     a_roots = [stage.GetPrimAtPath(f"/World/IdleRobots/A{i}") for i in range(1, 5)]
     counts = {"h2017": sum(bool(p) for p in h_roots), "a0912": sum(bool(p) for p in a_roots)}
-    checks["three_h2017_four_a0912"] = counts == {"h2017": 3, "a0912": 4}
+    inventory_key = ('one_h2017_no_idle_robots' if contract['profile'] == 'h1-debug'
+                     else 'three_h2017_four_a0912')
+    checks[inventory_key] = counts == {
+        'h2017': len(station_indices), 'a0912': len(contract['idle_robot_indices'])}
+    if contract['explicit']:
+        stations_root = stage.GetPrimAtPath('/World/Stations')
+        actual_stations = {p.GetName() for p in stations_root.GetChildren()} if stations_root else set()
+        checks['station_prim_inventory_matches_scene_profile'] = (
+            actual_stations == {f'H{i + 1}' for i in station_indices})
+    if contract['profile'] == 'h1-debug':
+        idle_root = stage.GetPrimAtPath('/World/IdleRobots')
+        checks['no_idle_robot_scene_children'] = not idle_root or not list(idle_root.GetChildren())
+        marks = [p for p in stage.Traverse()
+                 if p.GetName().startswith('Mark') and '/Envelope' in str(p.GetPath())]
+        checks['no_debug_workspace_marks'] = not marks
+        counts['workspace_marks'] = len(marks)
     checks["metre_stage"] = math.isclose(UsdGeom.GetStageMetersPerUnit(stage), 1.0)
     robot_details = []
     for model, roots, expected in (
@@ -456,10 +522,35 @@ def environment_audit(output):
     floor, ceiling = bbox("/World/Room/Floor"), bbox("/World/Room/Ceiling")
     inner = [east[0][0] - west[1][0], north[0][1] - south[1][1], ceiling[0][2] - floor[1][2]]
     checks["clear_room_6x12x3_5_m"] = bool(np.allclose(inner, ROOM_SIZE, atol=2e-5))
+    if contract['profile'] == 'h1-debug':
+        # Invisible walls remain physical boundaries. Check their saved USD
+        # geometry and collision state, not the metadata's assertion alone.
+        room_parts = [
+            ('Floor', [6.30, 12.30, .15], [3., 6., -.075]),
+            ('West', [.15, 12.30, 3.5], [-.075, 6., 1.75]),
+            ('East', [.15, 12.30, 3.5], [6.075, 6., 1.75]),
+            ('North', [6., .15, 3.5], [3., 12.075, 1.75]),
+            ('SouthLeft', [3.85, .15, 3.5], [1.925, -.075, 1.75]),
+            ('SouthRight', [.75, .15, 3.5], [5.625, -.075, 1.75]),
+            ('DoorHeader', [1.4, .15, 1.15], [4.55, -.075, 2.925]),
+            ('Ceiling', [6.30, 12.30, .10], [3., 6., 3.55]),
+            ('Door', [1.36, .045, 2.32], [4.55, -.025, 1.16]),
+            *[(f'Controller{i}', [.34, .50, .70], [.19, y, .55])
+              for i, y in enumerate((3.55, 7.15, 10.75))],
+        ]
+        for name, dimensions, center in room_parts:
+            path_name = f'/World/Room/{name}'
+            prim = stage.GetPrimAtPath(path_name)
+            lo, hi = bbox(path_name)
+            checks[f'debug_retains_{name.lower()}_collision_geometry'] = bool(
+                prim.HasAPI(UsdPhysics.CollisionAPI)
+                and UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get() is not False
+                and np.allclose(hi - lo, dimensions, atol=2e-5, rtol=0)
+                and np.allclose((lo + hi) / 2, center, atol=2e-5, rtol=0))
     pallets = []
     cartons = []
     source_audit = None
-    for station in range(1, 4):
+    for station in [i + 1 for i in station_indices]:
         for role in ("Source", "Target"):
             name = "source" if role == "Source" else "destination"
             expected_pallet = recorded_pallet_size(station - 1, name, recorded_layout)
@@ -516,8 +607,9 @@ def environment_audit(output):
                 pallet_parts_audit=pallet_parts_audit)
             checks["imported_source_layout_fidelity"] = source_audit["pass"]
     counts["pallets"], counts["cartons"] = len(pallets), len(cartons)
-    expected_total = sum(expected_source_count(station, recorded_layout) for station in range(3))
-    total_key = "total_cartons_match_source_layout" if source_audit else "48_cartons"
+    expected_total = sum(expected_source_count(station, recorded_layout) for station in station_indices)
+    total_key = ("total_cartons_match_source_layout" if source_audit else
+                 "total_cartons_match_scene_profile" if contract['profile'] == 'h1-debug' else "48_cartons")
     checks[total_key] = len(cartons) == expected_total
     camera_audit = camera_installation_audit(stage, xforms, read_json(output / "result.json", {}),
                                            read_json(output / "zivid_metadata.json", []))
@@ -561,6 +653,9 @@ def environment_audit(output):
     checks[initial_key] = (
         len(initial) == expected_total and max(initial_errors, default=math.inf) < 0.002
     )
+    if contract['explicit']:
+        checks['initial_carton_states_match_scene_station_inventory'] = all(
+            type(item.get('station')) is int and item['station'] in station_indices for item in initial)
     checks["evaluator_dimensions_match_recorded_layout"] = bool(
         recorded_carton_size
         and initial
@@ -575,6 +670,7 @@ def environment_audit(output):
         "checks": checks,
         "counts": counts,
         "expected_total_cartons": expected_total,
+        "scene_contract": contract,
         "source_layout": source_audit,
         "room_clear_dimensions_m": inner,
         "robots": robot_details,
@@ -740,6 +836,8 @@ def evaluate(output, limits=None):
     output = Path(output)
     limits = DEFAULT_LIMITS if limits is None else {**DEFAULT_LIMITS, **limits}
     result = read_json(output / "result.json", {})
+    contract = scene_contract(result)
+    station_indices = contract['instantiated_station_indices']
     try:
         environment = environment_audit(output)
     except Exception as exc:
@@ -765,17 +863,17 @@ def evaluate(output, limits=None):
             limits,
             result.get("layout"),
         )
-        for station in range(3)
+        for station in station_indices
     ]
     contacts = result.get("unexpected_contacts", [])
     velocity = result.get("max_joint_velocity_ratio")
     source_counts = {station + 1: expected_source_count(station, result.get("layout"))
-                     for station in range(3)}
+                     for station in station_indices}
     global_checks = {
         "run_reported_success": bool(result.get("success")),
         "requested_station_selection_valid": environment_only
         or bool(requested)
-        and requested <= {1, 2, 3}
+        and requested <= {i + 1 for i in station_indices}
         and len(requested) == len(result.get("requested_stations", [])),
         "requested_transfer_count_valid": environment_only
         or bool(requested) and all(
@@ -790,6 +888,12 @@ def evaluate(output, limits=None):
             and velocity <= limits["joint_velocity_ratio"]
         ),
     }
+    if contract['explicit']:
+        global_checks['final_carton_states_match_scene_station_inventory'] = all(
+            isinstance(item, dict) and type(item.get('station')) is int
+            and item['station'] in station_indices for item in state)
+        global_checks['no_policy_result_from_absent_station'] = all(
+            policy is None for station, policy in policies.items() if station not in station_indices)
     if result.get('runtime_verification') == 'none':
         global_checks['no_unexpected_robot_contacts'] = None
     settling_required = bool(result.get("settling_audit_required"))
@@ -880,7 +984,10 @@ def evaluate(output, limits=None):
     source_fidelity = (source_audit.get("pass") is True and not source_geometry_failed
                        if imported else None)
     unchecked = result.get('runtime_verification') == 'none'
-    offline_placement_pass = bool(not environment_only and requested
+    scope_complete = (not contract['explicit'] or (
+        global_checks['final_carton_states_match_scene_station_inventory']
+        and global_checks['no_policy_result_from_absent_station']))
+    offline_placement_pass = bool(not environment_only and requested and scope_complete
                                   and all(station['pass'] for station in stations))
     return {
         "status": ('commands_completed_unverified' if result.get('success') else 'command_execution_error')
@@ -892,6 +999,7 @@ def evaluate(output, limits=None):
         "acceptance_pass": None if unchecked else passed,
         "task_acceptance_pass": None if unchecked else passed and not environment_only,
         "runtime_verification": result.get('runtime_verification', 'full'),
+        "scene_contract": contract,
         "offline_placement_outcome_pass": offline_placement_pass,
         "offline_placement_outcome_status": 'complete' if offline_placement_pass else 'incomplete',
         "contact_classification_performed": result.get('contact_classification_performed', True),
@@ -905,8 +1013,12 @@ def evaluate(output, limits=None):
         if environment_only
         else "all three full pallets in one shared simulated room; sequential robot operation"
         if full_requested
+        else "one full pallet in the H1 debug scene; other cells are absent"
+        if station_full_requested and contract['profile'] == 'h1-debug'
         else "one full pallet in a complete seven-robot room; other station loads audited unchanged"
         if station_full_requested
+        else "bounded H1 debug motion test; other cells are absent; not full warehouse completion"
+        if contract['profile'] == 'h1-debug'
         else "bounded motion test; not full warehouse completion",
         "output": str(output.resolve()),
         "criteria": limits,

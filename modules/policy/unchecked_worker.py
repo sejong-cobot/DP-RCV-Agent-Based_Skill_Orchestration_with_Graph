@@ -273,6 +273,7 @@ class UncheckedWarehousePolicy:
             self.curobo_planner = CuroboV2Client(
                 python=self.recipe.get('curobo_python', DEFAULT_PYTHON),
                 output=folder, runtime_verification='none',
+                planner_objective=self.recipe.get('planner_objective', 'legacy'),
                 cuda_visible_devices=self.recipe.get('curobo_cuda_visible_devices'))
             self._planner_sessions += 1
             append(self.output / 'planner_startups.jsonl', dict(session=index,

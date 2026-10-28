@@ -39,6 +39,10 @@ def main():
     run.add_argument('--boxes', type=int, default=24)
     run.add_argument('--name', default=None)
     run.add_argument('--profile', type=Path)
+    run.add_argument('--scene-profile', choices=('warehouse', 'h1-debug'),
+                     help='Override scene assets; h1-debug requires the H1 active-pair profile')
+    run.add_argument('--planner-objective', choices=('legacy', 'cycle_time'),
+                     help='Override native path objective for the unchecked cuRobo simulation')
     run.add_argument('--graph', type=Path, help='Built graph directory; default .local/graph for run-in-simulator')
     run.add_argument('--headless', action='store_true', help='Run without the Isaac Sim window (GUI is enabled by default)')
     run.add_argument('--dry-run', action='store_true', help='Print launch paths/command without starting the simulator or checking dependencies')
@@ -116,7 +120,10 @@ def main():
                     str(warehouse / 'test_action_recording.py'),
                     str(warehouse / 'test_action_recording_bridge.py'),
                     str(warehouse / 'test_evaluation_metadata.py'),
+                    str(warehouse / 'test_debug_scene.py'),
+                    str(warehouse / 'test_scene_evaluation.py'),
                     str(warehouse / 'curobo_v2/test_unchecked.py'),
+                    str(warehouse / 'curobo_v2/test_native_motion_objective.py'),
                     str(warehouse / 'curobo_v2/test_zone_retime.py'),
                     str(warehouse / 'curobo_v2/test_native_collision_batches.py'),
                     str(warehouse / 'curobo_v2/test_native_self_collision.py'),
@@ -148,11 +155,13 @@ def main():
                 print(json.dumps(preview_launch(ROOT, name=name, boxes=args.boxes,
                     profile_path=args.profile, graph_path=graph, gui=not args.headless,
                     intervention=intervention, record_video=args.record_video,
-                    action_recording=recording), indent=2))
+                    action_recording=recording, scene_profile=args.scene_profile,
+                    planner_objective=args.planner_objective), indent=2))
                 return 0
             code, output = launch(ROOT, name=name, boxes=args.boxes, profile_path=args.profile,
                                   graph_path=graph, gui=not args.headless, intervention=intervention,
-                                  record_video=args.record_video, action_recording=recording)
+                                  record_video=args.record_video, action_recording=recording,
+                                  scene_profile=args.scene_profile, planner_objective=args.planner_objective)
             print(json.dumps({'returncode': code, 'run': str(output),
                               'next': f'python3 palletizing.py evaluate --run {output}'}))
             return code

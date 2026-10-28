@@ -135,10 +135,14 @@ def _jsonable(value):
 class CuroboV2Client:
     def __init__(self, python=DEFAULT_PYTHON, output=None, robot_config=None,
                  startup_timeout_s=600., plan_timeout_s=30., runtime_verification='full',
-                 cuda_visible_devices=None, **kwargs):
+                 cuda_visible_devices=None, planner_objective='legacy', **kwargs):
         if kwargs:raise ValueError('Unknown native planner configuration: '+str(list(kwargs)))
         if runtime_verification not in ('full','none'):raise ValueError('Unknown runtime verification mode')
+        if planner_objective not in ('legacy','cycle_time'):raise ValueError('Unknown planner objective')
+        if planner_objective!='legacy' and runtime_verification!='none':
+            raise ValueError('Cycle-time planner objective requires runtime_verification=none')
         self.runtime_verification=runtime_verification
+        self.planner_objective=planner_objective
         self.output=Path(output).resolve();self.output.mkdir(parents=True,exist_ok=True)
         if not 0<startup_timeout_s<=900 or not 0<plan_timeout_s<=120:
             raise ValueError('Finite bounded planner timeouts required')
@@ -148,6 +152,7 @@ class CuroboV2Client:
         server=Path(__file__).with_name('server.py')
         args=[str(python),'-u',str(server),'--output',str(self.output)]
         if runtime_verification=='none':args+=['--runtime-verification','none']
+        if planner_objective!='legacy':args+=['--planner-objective',planner_objective]
         if robot_config:args+=['--robot-config',str(robot_config)]
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1',
                  XDG_CACHE_HOME='@@CACHE_ROOT@@',

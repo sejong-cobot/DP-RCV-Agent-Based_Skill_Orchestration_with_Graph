@@ -243,7 +243,7 @@ def test_sample_time_scale_uses_zone_at_actual_position():
 @pytest.mark.parametrize('distance_m', [.01, 1.05])
 def test_complete_unchecked_plan_skips_all_external_approvals(
         tmp_path, monkeypatch, orientation_weight, loaded, joint_home, linear, expected_axes, distance_m,
-        clock_mode=None):
+        clock_mode=None, cycle_time=False):
     import torch
     from kinematics import Kinematics
     from curobo_v2 import certificate, fixed_base_guard, payload_acceptance, inertial_calibration
@@ -283,6 +283,14 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         receipt=lambda: {'requested_factor': 1.20 if timing_loaded[-1] else 1.})
     orientation_factors = []
     planner.native_orientation = SimpleNamespace(begin=orientation_factors.append)
+    objective_requests = []
+    if cycle_time:
+        planner.planner_objective = 'cycle_time'
+        def update_objective(**kwargs):
+            assert not calls  # Updated before the existing single native solve.
+            objective_requests.append(kwargs)
+        planner.native_motion_objective = SimpleNamespace(update=update_objective,
+            receipt=lambda: {'name': 'cycle_time', 'active_for_request': not linear})
     planner.Criteria = lambda **kw: kw
     planner.Criteria.linear_motion = lambda **kw: {"linear_parameters": kw}
     planner.GoalToolPose = lambda **kw: kw
@@ -317,6 +325,17 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         monkeypatch.setattr(lean_module(), 'spatial_command_clock', generate)
     response = planner.plan(request)
     assert len(calls) == 1
+    if cycle_time:
+        assert len(objective_requests) == 1
+        assert objective_requests[0]['active'] is (not linear)
+        assert objective_requests[0]['speed_limit_m_s'] == request['speed_limit_m_s']
+        np.testing.assert_array_equal(objective_requests[0]['joint_velocity_limits'],
+            planner.kin.velocity*request['joint_velocity_fraction'])
+        assert response['evidence']['native_motion_objective']['active_for_request'] is (not linear)
+        assert response['motion_timing']['planner_objective'] == 'cycle_time'
+    else:
+        assert response['evidence']['native_motion_objective'] is None
+        assert response['motion_timing']['planner_objective'] == 'legacy'
     assert timing_loaded == [loaded]
     assert response['evidence']['native_timing_reserve']['requested_factor'] == (1.20 if loaded else 1.)
     if joint_home:
@@ -381,6 +400,13 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
 def test_zoned_unchecked_command_generation_keeps_one_native_solve(tmp_path, monkeypatch, clock_mode):
     test_complete_unchecked_plan_skips_all_external_approvals(
         tmp_path, monkeypatch, None, True, False, True, None, 1.05, clock_mode)
+
+
+@pytest.mark.parametrize('linear', [False, True])
+def test_cycle_time_objective_updates_before_single_solve_and_disables_for_linear(tmp_path, monkeypatch, linear):
+    test_complete_unchecked_plan_skips_all_external_approvals(
+        tmp_path, monkeypatch, None, True, False, linear, None if linear else [0,0,0,1,1,0],
+        1.05, cycle_time=True)
 
 
 @pytest.mark.parametrize('seed_count', [1, 4])

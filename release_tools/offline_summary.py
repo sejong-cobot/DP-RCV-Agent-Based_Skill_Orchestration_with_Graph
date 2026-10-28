@@ -162,6 +162,39 @@ def barrier_report(run, runtime, evidence):
                 scope='Saved foreground native camera/projector clocks only; background feed is separate.')
 
 
+def validate_station_scope(evaluator, result, evaluation, closure):
+    """Bind the evaluator's station coverage to its frozen scene contract.
+
+    Legacy snapshots must still report three stations. Reduced coverage needs
+    both a capable frozen evaluator and an explicit matching native launch.
+    """
+    resolver = getattr(evaluator, 'scene_contract', None)
+    if callable(resolver):
+        contract = resolver(result)
+        require(evaluation.get('scene_contract') == contract,
+                'Evaluator scene contract differs from the recorded result')
+    else:
+        require('scene_profile' not in result
+                and result.get('layout', {}).get('instantiated_station_indices', [0, 1, 2]) == [0, 1, 2],
+                'Frozen evaluator cannot validate an explicit reduced scene')
+        contract = {'profile': 'warehouse', 'instantiated_station_indices': [0, 1, 2],
+                    'idle_robot_indices': [0, 1, 2, 3], 'explicit': False}
+    command = closure.get('command', [])
+    require(isinstance(command, list), 'Native command is malformed')
+    declared = [i for i, value in enumerate(command) if value == '--scene-profile']
+    require(len(declared) <= 1 and (not declared or declared[0] + 1 < len(command)),
+            'Native scene profile option is duplicated or truncated')
+    launched = command[declared[0] + 1] if declared else 'warehouse'
+    require(launched == contract['profile'], 'Native launch and evaluated scene profile differ')
+    stations = evaluation.get('stations', [])
+    expected = [i + 1 for i in contract['instantiated_station_indices']]
+    require(isinstance(stations, list) and all(isinstance(s, dict) for s in stations)
+            and [s.get('station') for s in stations] == expected,
+            'Evaluator station coverage differs from the declared scene')
+    require(all(s.get('requested_transfers') == 0 for s in stations[1:]), 'Idle stations requested work')
+    return contract
+
+
 def build(run, output):
     run, output = Path(run).resolve(), Path(output).resolve()
     require(not output.exists() and not output.is_relative_to(run), 'Use a fresh output outside the native run')
@@ -193,8 +226,7 @@ def build(run, output):
     evaluation = evaluator.evaluate(run)
     require(Path(evaluation['output']).resolve() == run, 'Evaluator output belongs to another run')
     stations = evaluation.get('stations', [])
-    require([s.get('station') for s in stations] == [1, 2, 3], 'Evaluator dropped a station')
-    require(all(s.get('requested_transfers') == 0 for s in stations[1:]), 'Idle stations requested work')
+    scene = validate_station_scope(evaluator, result, evaluation, closure)
     if not closure['capture_only']:
         require(result.get('requested_stations') == [1]
                 and stations[0]['requested_transfers'] == closure['requested_transfers']
@@ -244,6 +276,7 @@ def build(run, output):
         raw_destination_xy_occupancy=stations[0]['physically_on_destination'],
         policy_verified_count=len({e['transfer'] for e in (policy or {}).get('events', []) if e.get('success') is True}),
         runtime_verification=result.get('runtime_verification', 'full'),
+        scene_contract=scene,
         independent_source_fidelity=independent_source,
         independent_source_fidelity_pass=(independent_source['pass'] if independent_source else None),
         command_sequences_completed=sum(bool(e.get('command_sequence_complete'))

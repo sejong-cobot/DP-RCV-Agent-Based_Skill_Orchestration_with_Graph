@@ -257,8 +257,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/client.py",
       "original_sha256": "f6c16b98d09f0eecf48f07c3828e53e0c347cd77e0d7de032c95b0d1ab96641d",
-      "template_sha256": "d956c6a003bd787f0e53fd1de3e2b11d3504a5ac84825d108fb6ba0567df616d",
-      "bytes": 13001,
+      "template_sha256": "7596e1a5f191ed01fc8011efbfead66db94b3f3c72128be52ab37ec196676e8d",
+      "bytes": 13597,
       "tokens": [
         "CACHE_ROOT",
         "CUROBO_PYTHON"
@@ -370,8 +370,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/server.py",
       "original_sha256": "fc1107dcd99cd95c026798f55a936214c8f75712b968dcf4a490bb0d26d2eef6",
-      "template_sha256": "17d1867e94e7d887781bb12ff1ae66d8c8edd1102d61e86eb7b000f2f10f1e66",
-      "bytes": 30938,
+      "template_sha256": "a2996924f0e3d6cfef8ca59e1d0bb9d2482b762866f6c70377105a28b32e24a5",
+      "bytes": 31246,
       "tokens": [
         "CACHE_ROOT",
         "CUROBO_REPOSITORY"
@@ -428,8 +428,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/test_unchecked.py",
       "original_sha256": "2263bf946f29a75c06c98a9bef0a282054f213d3149e824e5190f8e169d25ed7",
-      "template_sha256": "2263bf946f29a75c06c98a9bef0a282054f213d3149e824e5190f8e169d25ed7",
-      "bytes": 21645,
+      "template_sha256": "e7c4237a9bed22e04bafc5dce15102dfa663813415dac4b2855ce9cd9ee1a665",
+      "bytes": 29536,
       "tokens": []
     },
     {
@@ -450,8 +450,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/unchecked.py",
       "original_sha256": "277df7958f4295a86d3cb1f9904fe4b612b52f536e3934bb5dd7891427b3687c",
-      "template_sha256": "0c3871e0e9e7bab6e9ce75748ab82bc69c72d805857c544b747caeed82bc6228",
-      "bytes": 28826,
+      "template_sha256": "c2043c86f85d9b65ad49f9b90aacdec26da399e3fe6d314e37f3910b2c506ab0",
+      "bytes": 36046,
       "tokens": [
         "CACHE_ROOT"
       ]
@@ -485,8 +485,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/evaluate.py",
       "original_sha256": "d1800a6b34a49983b04f83b27cbc7b733bafa1ffa1ca00945a56ba1e7aa77835",
-      "template_sha256": "870b824acd5e78444cc6f0fcde3c69359964caee299ba1bfca3f5925adbc832f",
-      "bytes": 49849,
+      "template_sha256": "2d7458da1453e43123e3998cc82e49c8d40a41ac4937f0b9797c6f378cc37d88",
+      "bytes": 56822,
       "tokens": []
     },
     {
@@ -584,8 +584,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/foundation_pose.py",
       "original_sha256": "571864d3ee6c0cd8d98250208113b2a2bfc0c75ccd7a2ff85556af6eb016d1db",
-      "template_sha256": "97fe5dc30dd4178a4d3583a600afdeb3ba1c45ce70840931942a6b5cc229ad29",
-      "bytes": 27740,
+      "template_sha256": "cbb31ae82a8468da7697e343b85cfbc0f3f22c1eaff6f78507d158d3631cef10",
+      "bytes": 28635,
       "tokens": [
         "DATA_ROOT"
       ]
@@ -801,8 +801,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/layout.py",
       "original_sha256": "ad46d5f52bc106f3d739434dd1ee24669cde60701bbb005cd2e45e879eb3abd0",
-      "template_sha256": "ad46d5f52bc106f3d739434dd1ee24669cde60701bbb005cd2e45e879eb3abd0",
-      "bytes": 11877,
+      "template_sha256": "e328e5b10f42241fbb8489a0a8106a4fb378f06f6cdaa0bb5dc1bf0bf5773fbc",
+      "bytes": 14204,
       "tokens": []
     },
     {
@@ -834,8 +834,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/migration_options.py",
       "original_sha256": "1b20a0fcba56b8edf70a29c276ae8d7759a01187b3974d19d5ebf4242e492d60",
-      "template_sha256": "1b20a0fcba56b8edf70a29c276ae8d7759a01187b3974d19d5ebf4242e492d60",
-      "bytes": 2323,
+      "template_sha256": "9300e45437b19643d108db300e799f150fb435c624d924d8621112e92fd08eb7",
+      "bytes": 3911,
       "tokens": []
     },
     {
@@ -878,8 +878,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/perception.py",
       "original_sha256": "8681dc2e6823b8554670d0e4b26c821564ebdc06a3595766d3bd325afd3b9a58",
-      "template_sha256": "8681dc2e6823b8554670d0e4b26c821564ebdc06a3595766d3bd325afd3b9a58",
-      "bytes": 54394,
+      "template_sha256": "86dafbcbc49f78af780477b4eba0ace8abfa64234655f3110526c81c67aa5abb",
+      "bytes": 55323,
       "tokens": []
     },
     {
@@ -889,8 +889,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/perception_evidence.py",
       "original_sha256": "d8d6a6e87029b9b61f09419507cf207b118479a63971d9eed22ffe97ff1df76d",
-      "template_sha256": "d8d6a6e87029b9b61f09419507cf207b118479a63971d9eed22ffe97ff1df76d",
-      "bytes": 15202,
+      "template_sha256": "17ecc08a2fe04159c0b3f73cf451d46ec27589384c0c46d7cacb0d7caf89a0e5",
+      "bytes": 15497,
       "tokens": []
     },
     {
@@ -933,8 +933,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/plant.py",
       "original_sha256": "13e55b597dd6adeeb5886be8483c59b8e2bb16d8a44ea4c0c30e6fb2ea0d747b",
-      "template_sha256": "8f14e03e897c54db36612b98f9b11dc6fc008b6e91e111e21fc378981b93032d",
-      "bytes": 50697,
+      "template_sha256": "e22ed852d288840747a979bf251a662c5b29bd5fc6ccb20b2d7f2af3804b4024",
+      "bytes": 54973,
       "tokens": [
         "DATA_ROOT"
       ]
@@ -1012,8 +1012,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/run.py",
       "original_sha256": "d27a86abeaaf3d659f82f3c63c900040c4a1e880b03363adc277be2bd22ee2ea",
-      "template_sha256": "7ce8fd4bea613322cdfb4a10f6b2afdfd2f5aa76537ca038ff9a612697532fba",
-      "bytes": 40350,
+      "template_sha256": "fe14043136332410076979236f3ebb7d7668184b106392201ddded078b92016b",
+      "bytes": 41146,
       "tokens": [
         "CACHE_ROOT",
         "HF_CACHE"
@@ -1048,8 +1048,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/scene.py",
       "original_sha256": "96e2f95d2ab5ea0362083cd59e173af83f47869a1462fc34c5002ae3a5270b96",
-      "template_sha256": "96e2f95d2ab5ea0362083cd59e173af83f47869a1462fc34c5002ae3a5270b96",
-      "bytes": 10568,
+      "template_sha256": "34660ac9ca3bdc6e08f6dac201121e88ac76271c140f1afb218f598368974dc7",
+      "bytes": 11153,
       "tokens": []
     },
     {
@@ -1136,8 +1136,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/step_profile.py",
       "original_sha256": "abbf873ff3cbfc1f94ebb9ffa1025a5009bd09dc8b93c5287371dc63cc4f5d76",
-      "template_sha256": "abbf873ff3cbfc1f94ebb9ffa1025a5009bd09dc8b93c5287371dc63cc4f5d76",
-      "bytes": 1303,
+      "template_sha256": "dbf0071bf95edba77fc6faedf2cb47df982e8e9680585a27f13d1810361a2c3b",
+      "bytes": 1690,
       "tokens": []
     },
     {
@@ -1215,8 +1215,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_foundation_pose.py",
       "original_sha256": "212949212e9205d03091a6b7a4567d22c3e44b2b49c7b3ee4b16acfafb96e9b4",
-      "template_sha256": "212949212e9205d03091a6b7a4567d22c3e44b2b49c7b3ee4b16acfafb96e9b4",
-      "bytes": 8620,
+      "template_sha256": "6fedec2e3a302746588408ea9c240d0adb4ac051882312096a9780d5b0a7f105",
+      "bytes": 15737,
       "tokens": []
     },
     {
@@ -1270,8 +1270,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_step_profile.py",
       "original_sha256": "7c3fa668f216d5ca183727759d62e7e90b3560d911d3b1ac3fca0e0cd53845a3",
-      "template_sha256": "7c3fa668f216d5ca183727759d62e7e90b3560d911d3b1ac3fca0e0cd53845a3",
-      "bytes": 4600,
+      "template_sha256": "08244c577007d1284c68408aedcd50244750ad971bfd348dded8c0e09d207cd2",
+      "bytes": 6626,
       "tokens": []
     },
     {
@@ -1358,8 +1358,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_worker.py",
       "original_sha256": "e05421556d458f963489a18179cb8be6f60ea2a803afb892610998379fdc5c72",
-      "template_sha256": "a303daae80714e2b2b737e123f44c4dcef858813ee522a7d8c1ef9bea26a85c9",
-      "bytes": 39912,
+      "template_sha256": "1bc7c3c45ef06e2cd5bcfdba3e6cde9ca50b67e9288063da9933d435def924c6",
+      "bytes": 39994,
       "tokens": []
     },
     {
@@ -1369,8 +1369,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/worker.py",
       "original_sha256": "9979cb6e2a3f7a4caefc1c61a4bbcdec5c5431d8b41b39ee680abd77c5e9ff05",
-      "template_sha256": "d96704b70421e88c99aac77cc84ea73fc4556aba8bb1257ebf9bfda389303dc5",
-      "bytes": 200082,
+      "template_sha256": "5107ab8dd9e0df9228833bbbd42afa59f5932b1ee6e929f55c4bbfbfffecdb74",
+      "bytes": 200167,
       "tokens": [
         "CUROBO_PYTHON"
       ]
@@ -1969,8 +1969,8 @@
       "destination": "examples/isaac_warehouse/test_model_residency.py",
       "group": "policy_tests",
       "kind": "text",
-      "template_sha256": "eee0b95706b3467a530d1a5f78e044b11be3817427b7a7e28f4fa2956f99dd24",
-      "bytes": 6995,
+      "template_sha256": "9f728ef4fd321fe309e7e7d46b3cb439923ac575fc513f00c04e4252e7ed1bd9",
+      "bytes": 8328,
       "tokens": []
     },
     {
@@ -2054,6 +2054,50 @@
       "kind": "text",
       "template_sha256": "966326ab54ee3859e5c4800631e25f7183fe88405c71cc51b80c6da5a4b39082",
       "bytes": 7021,
+      "tokens": []
+    },
+    {
+      "source": "modules/motion/curobo_v2/native_motion_objective.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/native_motion_objective.py",
+      "group": "motion",
+      "kind": "python",
+      "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/native_motion_objective.py",
+      "original_sha256": "29e8320aa0ae668445f0df2c6292f1452df277f77488ab3e877d10ba3221124e",
+      "template_sha256": "29e8320aa0ae668445f0df2c6292f1452df277f77488ab3e877d10ba3221124e",
+      "bytes": 5516,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/curobo_v2/test_native_motion_objective.py",
+      "destination": "examples/isaac_warehouse/curobo_v2/test_native_motion_objective.py",
+      "group": "policy_tests",
+      "kind": "python",
+      "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/curobo_v2/test_native_motion_objective.py",
+      "original_sha256": "d3cdf6b73dd49d08d1b6973291a8d03db356ec2fb185e62aa08e531ef90121d3",
+      "template_sha256": "d3cdf6b73dd49d08d1b6973291a8d03db356ec2fb185e62aa08e531ef90121d3",
+      "bytes": 8512,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_debug_scene.py",
+      "destination": "examples/isaac_warehouse/test_debug_scene.py",
+      "group": "policy_tests",
+      "kind": "python",
+      "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_debug_scene.py",
+      "original_sha256": "13ac8623944489a848d564ae60621a4e6e49bfb218315c534addeb8c41725049",
+      "template_sha256": "2f40cd764b0fe54dac5c58fc353d34a88a0d2546c550c49a16331b5295fca842",
+      "bytes": 12761,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_scene_evaluation.py",
+      "destination": "examples/isaac_warehouse/test_scene_evaluation.py",
+      "group": "policy_tests",
+      "kind": "python",
+      "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_scene_evaluation.py",
+      "original_sha256": "130182119ff608e64284a4227969a6f79d649165564557803585b5f94871294f",
+      "template_sha256": "130182119ff608e64284a4227969a6f79d649165564557803585b5f94871294f",
+      "bytes": 7180,
       "tokens": []
     }
   ],
@@ -2438,5 +2482,5 @@
     "ZIVID_ASSET_ROOT",
     "ZIVID_REPOSITORY"
   ],
-  "python_file_count": 166
+  "python_file_count": 170
 }

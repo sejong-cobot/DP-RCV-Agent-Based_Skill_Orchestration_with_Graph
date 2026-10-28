@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from release_tools import offline_summary
@@ -67,6 +68,53 @@ class SummarySerializationTests(unittest.TestCase):
             with self.assertRaises(TypeError):
                 offline_summary.write_summary(path, {'value': np.array(False)})
             self.assertFalse(path.exists())
+
+
+class SceneScopeTests(unittest.TestCase):
+    def test_legacy_snapshot_still_requires_three_stations(self):
+        evaluator = SimpleNamespace()
+        rows = [dict(station=i, requested_transfers=int(i == 1)) for i in (1, 2, 3)]
+        contract = offline_summary.validate_station_scope(evaluator, {}, {'stations': rows}, {})
+        self.assertEqual(contract['instantiated_station_indices'], [0, 1, 2])
+        with self.assertRaisesRegex(ValueError, 'station coverage'):
+            offline_summary.validate_station_scope(evaluator, {}, {'stations': rows[:1]}, {})
+
+    def test_old_evaluator_cannot_accept_a_new_reduced_declaration(self):
+        for result in ({'scene_profile': {'profile': 'h1-debug'}},
+                       {'layout': {'instantiated_station_indices': [0]}}):
+            with self.subTest(result=result), self.assertRaisesRegex(ValueError, 'Frozen evaluator'):
+                offline_summary.validate_station_scope(SimpleNamespace(), result, {}, {})
+
+    def fixture(self):
+        contract = dict(profile='h1-debug', instantiated_station_indices=[0],
+                        idle_robot_indices=[], explicit=True)
+        evaluator = SimpleNamespace(scene_contract=lambda _: contract)
+        evaluation = dict(scene_contract=contract, stations=[dict(station=1, requested_transfers=1)])
+        closure = dict(command=['python', 'launch.py', '--scene-profile', 'h1-debug'])
+        return evaluator, evaluation, closure
+
+    def test_debug_requires_matching_native_launch_and_evaluator_coverage(self):
+        evaluator, evaluation, closure = self.fixture()
+        self.assertEqual(offline_summary.validate_station_scope(evaluator, {}, evaluation, closure),
+                         evaluation['scene_contract'])
+        for command in ([], ['--scene-profile', 'warehouse'], ['--scene-profile'],
+                        ['--scene-profile', 'h1-debug', '--scene-profile', 'h1-debug']):
+            with self.subTest(command=command), self.assertRaises(ValueError):
+                offline_summary.validate_station_scope(evaluator, {}, evaluation, {'command': command})
+        evaluation['stations'].append(dict(station=2, requested_transfers=0))
+        with self.assertRaisesRegex(ValueError, 'station coverage'):
+            offline_summary.validate_station_scope(evaluator, {}, evaluation, closure)
+
+    def test_report_cannot_substitute_a_different_scene_contract(self):
+        evaluator, evaluation, closure = self.fixture()
+        evaluation['scene_contract'] = dict(profile='warehouse')
+        with self.assertRaisesRegex(ValueError, 'scene contract differs'):
+            offline_summary.validate_station_scope(evaluator, {}, evaluation, closure)
+
+    def test_legacy_idle_station_cannot_request_motion(self):
+        rows = [dict(station=i, requested_transfers=1) for i in (1, 2, 3)]
+        with self.assertRaisesRegex(ValueError, 'Idle stations requested'):
+            offline_summary.validate_station_scope(SimpleNamespace(), {}, {'stations': rows}, {})
 
 
 if __name__ == '__main__':
