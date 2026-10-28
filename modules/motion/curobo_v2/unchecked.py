@@ -166,10 +166,10 @@ def command_time_scale(data, *, tcp_speed, fraction, speed_limit, zones,
 
 
 def spatial_command_clock(*, knots, start, start_qd, end, knot_dt, request, kin):
-    """Generate a local clock on the native curve, retaining its measured start.
+    """Generate a local clock on the native curve, retaining its request start.
 
     The free-space native clock fixes the four starting controls, including
-    measured velocity. Keep its first span's duration so the initial commanded
+    supplied velocity. Keep its first span's duration so the initial commanded
     velocity is preserved. Timing bounds drive clock generation here; no pose,
     collision, tracking or task approval is added to unchecked execution.
     """
@@ -591,7 +591,7 @@ class LeanNativePlanner:
                                   'spatial_zones_local_clock_generation'),
             'spatial_clock_generation_bounds': None if zoned is None else zoned['certificate'],
             'spatial_clock_fallback_reason': clock_fallback,
-            'start_velocity_policy': 'Measured qd supplied to native optimization and command boundary; local clock retains the first native span duration. No settle or continuity approval.',
+            'start_velocity_policy': 'Request start_qd supplied to native optimization and command boundary; worker planning-boundary records identify raw or estimated velocity. Local clock retains the first native span duration. No settle or continuity approval.',
             'geometry_scope': 'Native inherited robot/tool search geometry; fixed-base omitted, payload interior spheres plus exact box/world native rollout geometry, no external approval.',
             'scope': 'One native planning call followed by command generation. Zoned curves use explicit CPU time parameterization with generation bounds. No independent pose, collision, tracking, gravity, hash or task approval.'}
         response = {'status': 'success', 'plan_id': plan_id, 'plan_file': str(path),

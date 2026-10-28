@@ -9,6 +9,60 @@ import time
 import numpy as np
 
 
+VACUUM_COMMAND_STEPS = 100
+CLOSE_VELOCITY_WINDOW = 9
+PHYSICS_DT_S = 1 / 240
+
+
+def close_velocity_estimate(samples, actual, timestamp_s):
+    """Estimate the fixed close boundary from encoder positions, preserving raw qd.
+
+    This is a state estimate, not a seal, settled-motion or command-acceptance
+    check. An unusable measurement window leaves the raw velocity available.
+    """
+    receipt = {'schema': 'vacuum_close_encoder_velocity_v1', 'available': False,
+        'method': 'fixed_last9_position_ordinary_least_squares',
+        'sample_phase': 'after_completed_plant_step_before_next_command',
+        'window_sample_count': CLOSE_VELOCITY_WINDOW, 'sample_count': len(samples),
+        'nominal_sample_dt_s': PHYSICS_DT_S, 'added_physics_steps': 0,
+        'endpoint_timestamp_s': float(timestamp_s),
+        'endpoint_joint_positions': np.asarray(actual['joint_positions']).tolist(),
+        'endpoint_raw_joint_velocities': np.asarray(actual['joint_velocities']).tolist(),
+        'samples': samples, 'joint_velocities': None,
+        'scope': 'Fixed-window encoder velocity estimate for the next loaded lift only; '
+                 'raw solver velocity retained. No zero substitution, frame selection or settling gate.'}
+    try:
+        times = np.asarray([s['timestamp_s'] for s in samples], dtype=float)
+        positions = np.asarray([s['joint_positions'] for s in samples], dtype=float)
+        raw_velocities = np.asarray([s['raw_joint_velocities'] for s in samples], dtype=float)
+        if (times.shape != (CLOSE_VELOCITY_WINDOW,) or
+                positions.shape != (CLOSE_VELOCITY_WINDOW, 6) or
+                raw_velocities.shape != (CLOSE_VELOCITY_WINDOW, 6)):
+            raise ValueError('incomplete_or_malformed_fixed_window')
+        if not all(np.isfinite(a).all() for a in (times, positions, raw_velocities)):
+            raise ValueError('nonfinite_fixed_window')
+        if not np.allclose(np.diff(times), PHYSICS_DT_S, rtol=0., atol=1e-8):
+            raise ValueError('nonconsecutive_physics_timestamps')
+        if (times[-1] != timestamp_s or
+                not np.array_equal(positions[-1], actual['joint_positions']) or
+                not np.array_equal(raw_velocities[-1], actual['joint_velocities'])):
+            raise ValueError('window_endpoint_differs_from_response')
+        # Relative time and centered positions avoid large-epoch/encoder
+        # cancellation without rounding or suppressing a nonzero motion.
+        relative_time = times - times[-1]
+        centered_time = relative_time - relative_time.mean()
+        centered_position = positions - positions.mean(axis=0)
+        velocity = centered_time @ centered_position / (centered_time @ centered_time)
+        fitted = positions.mean(axis=0) + centered_time[:, None] * velocity
+        receipt.update(available=True, fallback_reason=None,
+            joint_velocities=velocity.tolist(), window_span_s=float(times[-1] - times[0]),
+            max_sample_spacing_s=float(np.diff(times).max()),
+            fit_max_abs_position_residual_rad=np.abs(positions - fitted).max(axis=0).tolist())
+    except (KeyError, TypeError, ValueError) as error:
+        receipt['fallback_reason'] = str(error)
+    return receipt
+
+
 DISABLED_CHECKS = (
     'trajectory_hashes', 'trajectory_joint_velocity_acceleration_jerk_bounds',
     'trajectory_joint_position_bounds', 'trajectory_measured_start_pose',
@@ -207,14 +261,30 @@ def handle(plant, request):
         return actual
     if op == 'vacuum':
         plant.grippers[plant.active].apply_gripper_action([1. if request['closed'] else -1.])
-        plant.step(100)
+        samples = []
+        if request['closed']:
+            # Reuse the last nine of the existing 100 physics ticks. Both
+            # encoder fields are read after the same completed step, without
+            # consulting contacts, object state or selecting a quiet frame.
+            plant.step(VACUUM_COMMAND_STEPS - CLOSE_VELOCITY_WINDOW)
+            robot = plant.robots[plant.active]
+            for _ in range(CLOSE_VELOCITY_WINDOW):
+                plant.step(1)
+                samples.append({'timestamp_s': plant.tick / 240,
+                    'joint_positions': robot.get_joint_positions().copy().tolist(),
+                    'raw_joint_velocities': robot.get_joint_velocities().copy().tolist()})
+        else:
+            plant.step(VACUUM_COMMAND_STEPS)
         actual = telemetry(plant)
+        if request['closed']:
+            actual['joint_velocity_estimate'] = close_velocity_estimate(samples, actual, plant.tick / 240)
         _record(plant, 'vacuum_audit.jsonl', {
             'station': plant.active, 'timestamp_s': plant.tick / 240,
             'runtime_verification': 'none', 'checks_run': [],
             'requested_closed': bool(request['closed']), 'vacuum_ok': actual['vacuum_ok'],
             'joint_positions': actual['joint_positions'].tolist(),
-            'joint_velocities': actual['joint_velocities'].tolist()})
+            'joint_velocities': actual['joint_velocities'].tolist(),
+            'joint_velocity_estimate': actual.get('joint_velocity_estimate')})
         return actual
     if op == 'wait':
         plant.step(min(max(int(request['steps']), 0), 480))

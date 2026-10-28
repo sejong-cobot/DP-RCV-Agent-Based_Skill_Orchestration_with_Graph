@@ -287,6 +287,9 @@ class UncheckedWarehousePolicy:
             self.curobo_planner = None
 
     def request(self, op, **kwargs):
+        # A close-boundary estimate is valid only until the next IPC command.
+        # Keep qd itself as the original solver telemetry for every response.
+        self._close_velocity_estimate = None
         self.conn.send({'op': op, **kwargs})
         response = self.conn.recv()
         if response.get('intervention_requested'):
@@ -301,9 +304,49 @@ class UncheckedWarehousePolicy:
                 self.initial_home_q.setflags(write=False)
         if 'joint_velocities' in value:
             self.qd = np.asarray(value['joint_velocities'], float)
+        if op == 'vacuum' and kwargs.get('closed') is True:
+            estimate = value.get('joint_velocity_estimate')
+            if isinstance(estimate, dict):
+                self._close_velocity_estimate = copy.deepcopy(estimate)
         self.last_sensor_state.update({k: value[k] for k in
             ('joint_positions', 'joint_velocities', 'vacuum_ok', 'timestamp_s') if k in value})
         return value
+
+    def _motion_start_velocity(self, *, operation, loaded, departure_contact):
+        """Consume a close estimate once, without altering raw encoder state."""
+        raw = self.qd.copy()
+        estimate = getattr(self, '_close_velocity_estimate', None)
+        self._close_velocity_estimate = None
+        receipt = {'source': 'raw_joint_velocities', 'raw_joint_velocities': raw.tolist(),
+                   'selected_joint_velocities': raw.tolist(), 'estimator_used': False,
+                   'scope': 'Planning boundary state selection; not a motion acceptance check.'}
+        if operation != 'lift' or not loaded or not departure_contact:
+            receipt['fallback_reason'] = 'not_loaded_source_departure'
+            return raw, receipt
+        if not isinstance(estimate, dict):
+            receipt['fallback_reason'] = 'no_current_close_estimate'
+            return raw, receipt
+        if estimate.get('available') is not True:
+            receipt['fallback_reason'] = str(estimate.get('fallback_reason', 'close_estimate_unavailable'))
+            return raw, receipt
+        try:
+            if (estimate.get('schema') != 'vacuum_close_encoder_velocity_v1' or
+                    estimate.get('method') != 'fixed_last9_position_ordinary_least_squares' or
+                    estimate.get('sample_count') != 9):
+                raise ValueError('unsupported_close_estimate_contract')
+            selected = np.asarray(estimate['joint_velocities'], float)
+            if selected.shape != (6,) or not np.isfinite(selected).all():
+                raise ValueError('malformed_estimated_velocity')
+            if (not np.array_equal(estimate['endpoint_joint_positions'], self.q) or
+                    not np.array_equal(estimate['endpoint_raw_joint_velocities'], raw)):
+                raise ValueError('close_estimate_endpoint_changed')
+        except (KeyError, TypeError, ValueError) as error:
+            receipt['fallback_reason'] = str(error)
+            return raw, receipt
+        receipt.update(source='vacuum_close_encoder_window', estimator_used=True,
+                       selected_joint_velocities=selected.tolist(), fallback_reason=None,
+                       estimate=estimate)
+        return selected, receipt
 
     def world(self):
         world = copy.deepcopy(self.recipe.get('commissioned_collision_cuboids', []))
@@ -359,7 +402,15 @@ class UncheckedWarehousePolicy:
         skill_context = {'skill': skill, **SKILL_METADATA.get(skill, {})}
         self.active_operation = operation + '.prepare'
         started = time.perf_counter()
-        start_q, start_qd = self.q.copy(), self.qd.copy()
+        start_q = self.q.copy()
+        start_qd, velocity_boundary = self._motion_start_velocity(
+            operation=operation, loaded=loaded, departure_contact=departure_contact)
+        # Save before native planning so failed plans also retain the raw and
+        # selected boundary state, tied to the unchanged encoder position.
+        append(self.output / 'planning_boundaries.jsonl', {
+            'operation': operation, 'sequence': self.trajectory_dispatch_count,
+            'transfer': len(self.completed), 'start_q': start_q.tolist(),
+            'wall_time_s': time.time(), 'velocity_boundary': velocity_boundary})
         world = self.world()
         payload = self.payload() if loaded else None
         if payload is not None and departure_contact:
@@ -385,6 +436,7 @@ class UncheckedWarehousePolicy:
                'checks_run': [], 'plan_file': str(file.relative_to(self.output)),
                'before_dispatch_wall_time_s': time.time(), 'dispatch_attempted': True,
                'curobo_evidence': plan['curobo_evidence'], 'trajectory_payload_format': 'curobo_v2',
+               'velocity_boundary': velocity_boundary,
                'payload_attachment_assumed': loaded, 'cartesian_corridor_requested': linear}
         recorder = getattr(self, 'action_recorder', None)
         if recorder is not None and operation == 'approach.contact':

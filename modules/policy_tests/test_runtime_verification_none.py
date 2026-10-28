@@ -14,6 +14,70 @@ def forbidden(*args, **kwargs):
     raise AssertionError('verification or extra capture was invoked')
 
 
+def test_close_velocity_window_uses_post_step_encoders_without_extra_ticks_or_raw_replacement(tmp_path):
+    from unchecked_plant import handle
+    measured_velocity = np.array([.02, -.03, .04, -.05, .06, -.07])
+    raw_velocity = np.array([.4, -.3, .2, -.1, .08, .06])
+    plant = SimpleNamespace(active=0, tick=1200, output=tmp_path, vacuum_ok=lambda: False)
+    reads, steps, actions = [], [], []
+    def positions():
+        reads.append(('q', plant.tick))
+        return np.arange(6.) + measured_velocity * (plant.tick / 240)
+    def velocities():
+        reads.append(('qd', plant.tick))
+        return raw_velocity.copy()
+    plant.robots = [SimpleNamespace(get_joint_positions=positions, get_joint_velocities=velocities)]
+    plant.grippers = [SimpleNamespace(apply_gripper_action=actions.append)]
+    plant.contacts = None  # Deliberately no contact/object telemetry.
+    plant.evaluator_state = forbidden
+    def step(count):
+        steps.append(count)
+        plant.tick += count
+    plant.step = step
+    result = handle(plant, {'op': 'vacuum', 'closed': True})
+    assert sum(steps) == 100 and plant.tick == 1300 and actions == [[1.]]
+    assert steps == [91] + [1]*9
+    assert reads == [item for tick in range(1292, 1301) for item in [('q', tick), ('qd', tick)]] + [
+        ('q', 1300), ('qd', 1300)]
+    np.testing.assert_array_equal(result['joint_velocities'], raw_velocity)
+    estimate = result['joint_velocity_estimate']
+    np.testing.assert_allclose(estimate['joint_velocities'], measured_velocity, rtol=0, atol=2e-13)
+    assert estimate['available'] is True and estimate['added_physics_steps'] == 0
+    assert estimate['sample_phase'] == 'after_completed_plant_step_before_next_command'
+    assert all(s['raw_joint_velocities'] == raw_velocity.tolist() for s in estimate['samples'])
+    assert result['vacuum_ok'] is False  # Estimate does not become a seal approval.
+    audit = json.loads((tmp_path/'vacuum_audit.jsonl').read_text())
+    assert audit['joint_velocity_estimate'] == estimate
+    assert audit['joint_velocities'] == raw_velocity.tolist()
+    reads.clear(); steps.clear()
+    opened = handle(plant, {'op': 'vacuum', 'closed': False})
+    assert steps == [100] and 'joint_velocity_estimate' not in opened
+    assert reads == [('q', 1400), ('qd', 1400)]
+
+
+@pytest.mark.parametrize('damage,reason', [
+    ('gap', 'nonconsecutive_physics_timestamps'),
+    ('duplicate', 'nonconsecutive_physics_timestamps'),
+    ('short', 'incomplete_or_malformed_fixed_window'),
+    ('nonfinite', 'nonfinite_fixed_window'),
+    ('endpoint', 'window_endpoint_differs_from_response'),
+])
+def test_close_velocity_invalid_window_reports_raw_fallback(damage, reason):
+    from unchecked_plant import close_velocity_estimate
+    samples = [{'timestamp_s': i/240, 'joint_positions': [i*.01]*6,
+                'raw_joint_velocities': [.07]*6} for i in range(9)]
+    actual = {'joint_positions': np.full(6, .08), 'joint_velocities': np.full(6, .07)}
+    if damage == 'gap': samples[4]['timestamp_s'] += .001
+    if damage == 'duplicate': samples[4]['timestamp_s'] = samples[3]['timestamp_s']
+    if damage == 'short': samples.pop(0)
+    if damage == 'nonfinite': samples[0]['joint_positions'][2] = float('nan')
+    if damage == 'endpoint': actual['joint_positions'][0] += .01
+    result = close_velocity_estimate(samples, actual, 8/240)
+    assert result['available'] is False and result['joint_velocities'] is None
+    assert result['fallback_reason'] == reason
+    np.testing.assert_array_equal(actual['joint_velocities'], np.full(6, .07))
+
+
 def test_none_step_records_contacts_and_encoder_overshoot_without_stopping():
     plant, calls = profiled_plant(video=False, stream=False)
     plant.runtime_verification = 'none'
