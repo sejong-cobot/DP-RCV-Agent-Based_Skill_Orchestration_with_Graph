@@ -106,12 +106,13 @@ def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_
                  jerk_limit=10., subdivisions=4, max_samples=50000, max_iterations=16,
                  clock_mode='fastest_certified', native_controls=None, preserve_start_clock=False,
                  probe_count=9):
-    """Select the fastest of three bounded, independently checked timing candidates.
+    """Select the fastest eligible clock from four independently checked candidates.
 
     Uniform timing avoids introducing clock jerk on short native moves. A
     smoothed local clock can retain faster free-space sections on longer zoned
-    moves. A speed-matched initial guess with tighter adjacent smoothing avoids
-    making the 1.4x initialization margin permanent on long contact/lift moves.
+    moves. Speed-matched initial guesses with either the original or tighter
+    adjacent smoothing avoid making the 1.4x initialization margin permanent
+    on long contact/lift moves. The original three candidates remain available.
     This only changes a candidate's starting clock, never its acceptance bounds.
     A candidate is eligible only after its full continuous certificate
     and exact spatial parity checks pass. This is not a time-optimality claim.
@@ -129,7 +130,8 @@ def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_
         return _retime_zones_candidate(**arguments, clock_mode=clock_mode)
     comparison=[]
     chosen=None
-    for mode in ('uniform_zone_aware','smoothed_local_clock','speed_matched_local_clock'):
+    for mode in ('uniform_zone_aware','smoothed_local_clock','speed_matched_local_clock',
+                 'speed_matched_smoothed_clock'):
         started=perf_counter()
         try:
             candidate=_retime_zones_candidate(**arguments,clock_mode=mode)
@@ -146,7 +148,10 @@ def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_
     if chosen is None:
         raise ValueError('No bounded certified native timing candidate: '+str(comparison))
     chosen['certificate']['clock_candidate_comparison']=comparison
-    chosen['certificate']['clock_selection']='minimum_duration_of_three_fully_certified_candidates'
+    chosen['certificate']['clock_candidate_count']=len(comparison)
+    chosen['certificate']['clock_certified_candidate_count']=sum(
+        row['status']=='certified' for row in comparison)
+    chosen['certificate']['clock_selection']='minimum_duration_of_fully_certified_candidates'
     return chosen
 
 
@@ -174,10 +179,11 @@ def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, spe
             or type(probe_count) is not int or not 9 <= probe_count <= 65):
         raise ValueError('Finite positive motion limits and bounded subdivisions required')
     if clock_mode not in ('uniform_zone_aware', 'local_clock', 'smoothed_local_clock',
-                          'speed_matched_local_clock'):
+                          'speed_matched_local_clock', 'speed_matched_smoothed_clock'):
         raise ValueError('Unknown native curve timing mode')
-    smoothing_ratio = {'smoothed_local_clock': 1.12, 'speed_matched_local_clock': 1.05}.get(clock_mode)
-    seed_factor = 1. if clock_mode == 'speed_matched_local_clock' else 1.4
+    smoothing_ratio = {'smoothed_local_clock': 1.12, 'speed_matched_local_clock': 1.05,
+                       'speed_matched_smoothed_clock': 1.12}.get(clock_mode)
+    seed_factor = 1. if clock_mode in ('speed_matched_local_clock', 'speed_matched_smoothed_clock') else 1.4
     zones = zones or [{'end_fraction': 1., 'speed_m_s': speed_limit_m_s}]
     ends = np.asarray([z['end_fraction'] for z in zones], float)
     speeds = np.minimum(speed_limit_m_s, np.asarray([z['speed_m_s'] for z in zones], float))

@@ -3,15 +3,19 @@ import numpy as np
 import pytest
 from scipy.interpolate import BPoly, BSpline
 
+from curobo_v2 import zone_retime
 from curobo_v2.trajectory_packet import DT
 from curobo_v2.zone_retime import retime_zones
 
 
-def fixture():
+def fixture(*, plateau=False):
     start, goal = np.zeros(6), np.array([0., 0., -1.1, 0., 0., 0.])
     qd = np.array([0., 0., -.001, 0., 0., 0.])
     knots = np.zeros((16, 6))
     knots[:, 2] = np.linspace(-.025, -1.1, 16)
+    if plateau:
+        # A native path with short stationary ends and a long straight descent.
+        knots[:, 2] = -.025 - 1.075*np.clip(np.linspace(-.1, 1.1, 16), 0., 1.)
     h = .4
     padded = np.vstack([start + np.arange(-1, 3)[:, None]*qd*h,
                         knots[:-1], np.tile(goal, (4, 1))])
@@ -30,19 +34,29 @@ def fixture():
         native_controls=padded, preserve_start_clock=True, probe_count=33)
 
 
-def test_spatial_clock_preserves_native_curve_start_and_continuous_limits():
-    args = fixture()
-    result = retime_zones(**args)
+@pytest.mark.parametrize('clock_mode,plateau', [
+    ('fastest_certified', False),
+    ('speed_matched_smoothed_clock', False),
+    ('fastest_certified', True),
+])
+def test_spatial_clock_preserves_native_curve_start_and_continuous_limits(clock_mode, plateau):
+    args = fixture(plateau=plateau)
+    result = retime_zones(**args, clock_mode=clock_mode)
     cert = result['certificate']
     controls = result['composite_controls']
     durations = result['cell_ticks']*DT
     times = np.r_[0., np.cumsum(durations)]
     timed = BPoly(controls.transpose(1, 0, 2), times)
-    # Independent SciPy polynomial derivatives, including both sides of every
-    # cell boundary. These are not the parameterizer's derivative evaluator.
+    # Independent SciPy polynomial derivatives. C2 joins can have a jerk jump;
+    # evaluate exact join ticks from the right-hand cell as the sampler does,
+    # avoiding accumulated floating-point time choosing the left-hand value.
     for order, field in enumerate(('positions', 'velocities', 'accelerations', 'jerks')):
-        samples = np.arange(len(result['data'][field]))*DT
-        np.testing.assert_allclose(timed.derivative(order)(samples), result['data'][field],
+        sampled = []
+        for i, ticks in enumerate(result['cell_ticks']):
+            local = BPoly(controls[i, :, None, :], [0., durations[i]])
+            samples = np.arange(ticks + (i == len(durations)-1))*DT
+            sampled.append(local.derivative(order)(samples))
+        np.testing.assert_allclose(np.concatenate(sampled), result['data'][field],
                                    atol=2e-9, rtol=2e-8)
     for order in (0, 1, 2):
         sides = np.array([times[1:-1]-1e-10, times[1:-1]+1e-10])
@@ -79,6 +93,60 @@ def test_spatial_clock_preserves_native_curve_start_and_continuous_limits():
     assert np.max(np.linalg.norm(v[:, :3], axis=1)/limits) <= 1.+1e-8
     assert np.max(np.array(cert['continuous_tcp_speed_bounds_m_s']) /
                   cert['cell_zone_speed_limits_m_s']) <= 1.00000001
+
+
+@pytest.mark.parametrize('plateau,expected_mode', [
+    (False, 'smoothed_local_clock'),
+    (True, 'speed_matched_smoothed_clock'),
+])
+def test_selection_retains_old_choices_and_uses_new_candidate_only_when_faster(plateau, expected_mode):
+    args = fixture(plateau=plateau)
+    modes = ('uniform_zone_aware', 'smoothed_local_clock', 'speed_matched_local_clock',
+             'speed_matched_smoothed_clock')
+    explicit = {mode: retime_zones(**args, clock_mode=mode) for mode in modes}
+    # Existing modes retain their independent initial clocks and smoothing.
+    for mode, seed, ratio in ((modes[0], None, None), (modes[1], 1.4, 1.12),
+                             (modes[2], 1., 1.05), (modes[3], 1., 1.12)):
+        cert = explicit[mode]['certificate']
+        assert cert['clock_initial_speed_duration_factor'] == seed
+        assert cert['clock_adjacent_duration_ratio'] == ratio
+    result = retime_zones(**args)
+    cert = result['certificate']
+    assert cert['clock_mode'] == expected_mode
+    assert cert['clock_candidate_count'] == 4
+    assert cert['clock_certified_candidate_count'] == 4
+    assert cert['clock_selection'] == 'minimum_duration_of_fully_certified_candidates'
+    assert [row['clock_mode'] for row in cert['clock_candidate_comparison']] == list(modes)
+    assert result['motion_seconds'] == min(item['motion_seconds'] for item in explicit.values())
+    if plateau:
+        assert result['motion_seconds'] < min(explicit[mode]['motion_seconds'] for mode in modes[:3])
+    for field, values in result['data'].items():
+        np.testing.assert_array_equal(values, explicit[expected_mode]['data'][field])
+
+
+def test_rejected_new_clock_falls_back_to_unchanged_certified_candidate(monkeypatch):
+    args = fixture(plateau=True)
+    original = zone_retime._retime_zones_candidate
+
+    def reject_new(**kwargs):
+        if kwargs['clock_mode'] == 'speed_matched_smoothed_clock':
+            raise ValueError('Cannot preserve the measured start within motion limits')
+        return original(**kwargs)
+
+    monkeypatch.setattr(zone_retime, '_retime_zones_candidate', reject_new)
+    result = retime_zones(**args)
+    cert = result['certificate']
+    assert cert['clock_mode'] == 'smoothed_local_clock'
+    assert cert['clock_candidate_count'] == 4
+    assert cert['clock_certified_candidate_count'] == 3
+    rejected = cert['clock_candidate_comparison'][-1]
+    assert rejected['clock_mode'] == 'speed_matched_smoothed_clock'
+    assert rejected['status'] == 'rejected'
+    assert rejected['reason'] == 'Cannot preserve the measured start within motion limits'
+    assert 'motion_seconds' not in rejected
+    expected = original(**args, clock_mode='smoothed_local_clock')
+    for field, values in result['data'].items():
+        np.testing.assert_array_equal(values, expected['data'][field])
 
 
 def test_legacy_rest_clock_remains_available():
