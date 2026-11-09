@@ -53,6 +53,22 @@ class ProjectTests(unittest.TestCase):
                 self.assertEqual(command[command.index('--runtime-verification') + 1], 'none')
         self.assertEqual(profile['arguments'], original)
 
+    def test_recording_override_disables_dependent_view_recording_without_changing_profile(self):
+        profile = {'arguments': ['--video', '--record-views', '--runtime-verification', 'none'],
+                   'timeout_seconds': 100}
+        original = list(profile['arguments'])
+        disabled = command_for(Path('/snapshot'), Path('/runs/a'), 1, profile, {}, record_video=False)
+        self.assertNotIn('--video', disabled)
+        self.assertNotIn('--record-views', disabled)
+        self.assertIn('--gui', disabled)
+        default = command_for(Path('/snapshot'), Path('/runs/a'), 1, profile, {})
+        self.assertIn('--video', default)
+        self.assertIn('--record-views', default)
+        enabled = command_for(Path('/snapshot'), Path('/runs/a'), 1,
+                              {'arguments': [], 'timeout_seconds': 100}, {}, record_video=True)
+        self.assertEqual(enabled.count('--video'), 1)
+        self.assertEqual(profile['arguments'], original)
+
     def test_runtime_uses_configured_cuda_over_callers_toolkit(self):
         bindings = {'CACHE_ROOT': '/cache', 'HF_CACHE': '/hf',
                     'OPEN_ROBOT_SKILLS_REPOSITORY': '/skills', 'CUDA_TOOLKIT': '/chosen cuda'}
@@ -111,6 +127,18 @@ class SimulatorModeTests(unittest.TestCase):
         self.assertNotIn('--gui', headless['command'])
         self.assertFalse(default['executed'])
         self.assertFalse(self.artifacts.exists())
+
+    def test_public_recording_override_reaches_both_launch_paths(self):
+        for dry_run in (True, False):
+            function = 'preview_launch' if dry_run else 'launch'
+            result = {} if dry_run else (0, self.artifacts/'runs/test')
+            argv = ['palletizing.py', 'run', '--no-record-video'] + (['--dry-run'] if dry_run else [])
+            with mock.patch.object(palletizing, 'ROOT', self.repo), \
+                    mock.patch.object(sys, 'argv', argv), \
+                    mock.patch.object(palletizing, function, return_value=result) as call, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(palletizing.main(), 0)
+            self.assertIs(call.call_args.kwargs['record_video'], False)
 
     def test_gui_without_display_fails_before_setup_or_artifact_creation(self):
         for env in ({}, {'WAYLAND_DISPLAY': 'wayland-0'}, {'DISPLAY': ''}):

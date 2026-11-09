@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 import torch
+import pytest
 
 from curobo_v2.native_payload_rollout import NativePayloadWorldRollout
 
@@ -18,8 +19,18 @@ class Collection:
 class Manager:
     def __init__(self, eta=0.):
         self.scene = SimpleNamespace(_weight=torch.tensor([2.]),
-            config=SimpleNamespace(activation_distance=torch.tensor([eta])))
+            config=SimpleNamespace(activation_distance=torch.tensor([eta]), num_spheres=4),
+            forward=self.scene_forward)
         self.calls = 0
+        self.scene_calls = 0
+        self.query = None
+
+    def scene_forward(self, state, *args, **kwargs):
+        self.scene_calls += 1
+        self.query = state
+        # Native scene arithmetic is GPU-only. Capture its exact query here;
+        # tests below exercise sphere-vs-box distances on these query centers.
+        return state.robot_spheres[..., 0]*0
 
     def has_cost(self, name):
         return name == 'scene_collision'
@@ -29,6 +40,7 @@ class Manager:
 
     def compute_costs(self, state, **kwargs):
         self.calls += 1
+        self.scene.forward(state)
         result = Collection()
         result.add(torch.ones(state.tool_poses.position.shape[:2]+(1,)), 'existing_native')
         return result
@@ -36,16 +48,30 @@ class Manager:
 
 def setup():
     managers = [Manager(), Manager(.005)]
-    rollout = SimpleNamespace(_cost_manager_list=managers)
+    rollout = make_rollout(managers)
     planner = SimpleNamespace(config=SimpleNamespace(device_cfg=SimpleNamespace(device='cpu')))
     adapter = NativePayloadWorldRollout(planner, rollouts=[('optimizer', rollout), ('metrics', rollout)])
     return adapter, managers
 
 
+def make_rollout(managers, sphere_links=(0, 1, 2, 2)):
+    params = SimpleNamespace(link_name_to_idx_map={'attached_object': 2},
+                             link_sphere_idx_map=torch.tensor(sphere_links))
+    return SimpleNamespace(_cost_manager_list=managers,
+        transition_model=SimpleNamespace(robot_model=SimpleNamespace(
+            config=SimpleNamespace(kinematics_config=params))))
+
+
 def state(center=(0., 0., 0.)):
     position = torch.tensor(center).reshape(1, 1, 1, 3).requires_grad_()
+    # Last slot is reserved but inactive; native negative radii must survive.
+    spheres = torch.tensor([[.2, .3, .4, .02], [-.2, .1, .3, .01],
+                            [0., 0., 0., .499], [0., 0., 0., -100.]])
+    spheres = spheres.reshape(1, 1, 4, 4)
+    spheres = torch.cat((spheres[..., :3]+position, spheres[..., 3:]), dim=-1)
     return SimpleNamespace(tool_poses=SimpleNamespace(tool_frames=['six_cup_tcp'],
-        position=position, quaternion=torch.tensor([1., 0., 0., 0.]).reshape(1, 1, 1, 4)))
+        position=position, quaternion=torch.tensor([1., 0., 0., 0.]).reshape(1, 1, 1, 4)),
+        robot_spheres=spheres, other_native_field=object())
 
 
 def request(world_x=1., loaded=True):
@@ -199,3 +225,98 @@ def test_source_contact_geometry_gradient_and_tilted_axis_agree_with_difference(
     moved, displacement, gap = source_contact_center(center.detach(), *args)
     assert moved[0] > center[0] and abs(moved[2].item()) < 1e-12
     assert 0 < displacement < .003 and abs(gap.item()) < 1e-12
+
+
+def sphere_box_penetration(spheres, center, dims):
+    delta = (spheres[..., :3]-torch.tensor(center)).abs()-torch.tensor(dims)*.5
+    sdf = torch.linalg.vector_norm(delta.clamp_min(0), dim=-1)+delta.amax(-1).clamp_max(0)
+    return torch.where(spheres[..., 3] > 0, (spheres[..., 3]-sdf).clamp_min(0), 0.)
+
+
+def test_only_active_payload_world_centers_move_and_native_state_is_unmodified():
+    adapter, managers = setup()
+    adapter.update(supported_request())
+    value = down_state(-.002)
+    original = value.robot_spheres.clone()
+    for manager in managers:
+        manager.compute_costs(value)
+        query = manager.query
+        assert query is not value
+        assert query.tool_poses is value.tool_poses
+        assert query.other_native_field is value.other_native_field
+        assert torch.equal(value.robot_spheres, original)
+        assert torch.equal(query.robot_spheres[..., :2, :], original[..., :2, :])
+        assert torch.equal(query.robot_spheres[..., 3, :], original[..., 3, :])
+        assert torch.equal(query.robot_spheres[..., 3], original[..., 3])
+        assert torch.equal(query.robot_spheres[..., 2, :2], original[..., 2, :2])
+        torch.testing.assert_close(query.robot_spheres[..., 2, 2], torch.zeros(1, 1), atol=3e-8, rtol=0)
+        assert manager.scene_calls == 1
+    assert adapter.receipt['sphere_world_geometry']['unique_native_scene_costs'] == 2
+
+
+def test_compliant_spheres_clear_support_but_still_hit_new_ceiling_after_translation():
+    adapter, managers = setup()
+    adapter.update(supported_request())
+    value = down_state(-.002)
+    manager = managers[0]
+    manager.compute_costs(value)
+    rigid = value.robot_spheres[..., 2:3, :]
+    moved = manager.query.robot_spheres[..., 2:3, :]
+    support = ([0., 0., -1.], [2., 2., 1.])
+    assert sphere_box_penetration(rigid, *support).item() > 0
+    assert sphere_box_penetration(moved, *support).item() == 0
+    # Ceiling's bottom is 0.4985 m: rigid proxy clears, compressed one hits.
+    ceiling = ([0., 0., .9985], [2., 2., 1.])
+    assert sphere_box_penetration(rigid, *ceiling).item() == 0
+    assert sphere_box_penetration(moved, *ceiling).item() > .0004
+
+
+def test_sphere_compliance_stroke_and_both_request_resets_keep_world_checking():
+    adapter, managers = setup()
+    pointers = adapter.storage_pointers()
+    manager = managers[0]
+    adapter.update(supported_request())
+    value = down_state(-.006)
+    manager.compute_costs(value)
+    moved = manager.query.robot_spheres[..., 2:3, :]
+    assert sphere_box_penetration(moved, [0., 0., -1.], [2., 2., 1.]).item() > .0019
+    row = supported_request()
+    row['payload'].pop('source_support_contact')
+    for reset in (row, dict(row, payload=None)):
+        adapter.update(reset)
+        value = down_state(-.002)
+        manager.compute_costs(value)
+        assert torch.equal(manager.query.robot_spheres, value.robot_spheres)
+    assert pointers == adapter.storage_pointers()
+
+
+@pytest.mark.parametrize('z', [-.002, 0., .002])
+def test_world_query_gradient_retains_compression_derivative_and_is_finite(z):
+    adapter, managers = setup()
+    adapter.update(supported_request())
+    value = down_state(z)
+    managers[0].compute_costs(value)
+    coordinate = managers[0].query.robot_spheres[..., 2, 2].sum()
+    coordinate.backward()
+    gradient = value.tool_poses.position.grad
+    assert torch.isfinite(gradient).all()
+    # Inside compression, payload world height stays fixed while TCP moves.
+    expected = 0. if z < 0 else 1.
+    assert abs(gradient[..., 2].item()-expected) < 1e-6
+
+
+def test_shared_scene_cost_is_wrapped_once_and_incompatible_mapping_rejected():
+    # Use fresh native callbacks rather than chaining an already wrapped cost.
+    managers = [Manager(), Manager()]
+    managers[1].scene = managers[0].scene
+    planner = SimpleNamespace(config=SimpleNamespace(device_cfg=SimpleNamespace(device='cpu')))
+    adapter = NativePayloadWorldRollout(planner,
+        rollouts=[('first', make_rollout([managers[0]])), ('second', make_rollout([managers[1]]))])
+    adapter.update(supported_request())
+    managers[1].compute_costs(down_state(-.002))
+    assert managers[0].scene_calls == 1
+    assert adapter.receipt['sphere_world_geometry']['unique_native_scene_costs'] == 1
+    manager = Manager()
+    with pytest.raises(ValueError, match='inconsistent payload sphere ordering'):
+        NativePayloadWorldRollout(planner, rollouts=[('first', make_rollout([manager])),
+            ('second', make_rollout([manager], sphere_links=(0, 2, 1, 2)))])

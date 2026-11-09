@@ -15,6 +15,65 @@ from perception import Perception  # noqa: E402
 from pose_depth_refinement import refine_top_points  # noqa: E402
 
 
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('sample', [None, 17, 1000])
+def test_bounded_mesh_diameter_preserves_native_values_and_random_stream(dtype, sample):
+    from foundationpose_mesh import sampled_mesh_diameter
+
+    points = np.random.default_rng(12).normal(size=(53, 3)).astype(dtype)
+    points[5] = points[3]  # Duplicate mesh vertices still participate.
+    original = points.copy()
+    np.random.seed(231)
+    chosen = points if sample is None else points[np.random.choice(
+        len(points), size=min(sample, len(points)), replace=False)]
+    expected = np.linalg.norm(chosen[None] - chosen[:, None], axis=-1).max()
+    following = np.random.random(8)
+    for block_rows in (1, 7, 128):
+        np.random.seed(231)
+        actual = sampled_mesh_diameter(points, sample, block_rows=block_rows)
+        assert actual.dtype == expected.dtype
+        assert actual.tobytes() == expected.tobytes()
+        np.testing.assert_array_equal(np.random.random(8), following)
+    np.testing.assert_array_equal(points, original)
+
+
+def test_bounded_mesh_diameter_preserves_empty_and_nonfinite_behavior():
+    from foundationpose_mesh import sampled_mesh_diameter
+
+    with pytest.raises(ValueError, match='zero-size'):
+        sampled_mesh_diameter(np.empty((0, 3)), None)
+    points = np.array([[0., 0., 0.], [np.nan, 1., 0.]])
+    assert np.isnan(sampled_mesh_diameter(points, None, block_rows=1))
+
+
+def test_mesh_initialization_changes_one_native_instance_without_global_patches():
+    from foundationpose_mesh import instantiate_native
+
+    called = []
+    def diameter(model_pts=None, mesh=None, n_sample=1000):
+        called.append((mesh, n_sample))
+        return np.linalg.norm(model_pts[None] - model_pts[:, None], axis=-1).max()
+    scope = {'compute_mesh_diameter': diameter}
+    exec('''class Native:
+    def __init__(self, points, predictor):
+        self.predictor = predictor
+        self.reset_object(points)
+    def reset_object(self, points):
+        self.diameter = compute_mesh_diameter(model_pts=points, n_sample=None)
+''', scope)
+    native = scope['Native']
+    original_reset = native.reset_object
+    points = np.array([[0., 0., 0.], [3., 4., 0.]])
+    predictor = object()
+    first = instantiate_native(native, points, predictor)
+    assert type(first) is native and first.predictor is predictor
+    assert first.diameter == 5. and not called
+    second = native(points, predictor)
+    assert second.diameter == first.diameter and called == [(None, None)]
+    assert native.reset_object is original_reset
+    assert original_reset.__globals__['compute_mesh_diameter'] is diameter
+
+
 def frame():
     calibration = np.eye(4)
     calibration[:3, :3] = Rotation.from_euler("xyz", [0.3, -0.2, 0.5]).as_matrix()
@@ -22,6 +81,86 @@ def frame():
     return dict(rgb=np.full((20, 20, 3), 128, np.uint8), depth=np.ones((20, 20), np.float32),
                 intrinsics=np.array([[100, 0, 10], [0, 100, 10], [0, 0, 1.0]]),
                 camera_to_base=calibration)
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('strided', [False, True])
+@pytest.mark.parametrize('overhead', [False, True])
+def test_coordinate_planes_preserve_rgbd_pixel_geometry(dtype, strided, overhead):
+    observation = frame()
+    depth = np.random.default_rng(81).uniform(.1, 3., (20, 20)).astype(dtype)
+    observation['depth'] = depth[:, ::-2] if strided else depth
+    for field in ('intrinsics', 'camera_to_base'):
+        observation[field] = observation[field].astype(dtype)
+    if overhead:
+        observation['camera_to_base'] = np.diag([1., -1., -1., 1.]).astype(dtype)
+        observation['camera_to_base'][:3, 3] = [.785, -.585, 2.35]
+    copies = {key: value.copy() for key, value in observation.items()}
+    for value in observation.values():
+        value.flags.writeable = False
+    depth = np.asarray(observation['depth'], dtype=np.float32)
+    v, u = np.indices(depth.shape, dtype=np.float32)
+    k, transform = observation['intrinsics'], observation['camera_to_base']
+    camera = np.stack([(u-k[0,2])*depth/k[0,0],
+                       (v-k[1,2])*depth/k[1,1], depth], axis=-1)
+    expected = camera @ transform[:3,:3].T + transform[:3,3]
+    actual = Perception.organized_points(observation)
+    assert actual.shape == expected.shape and actual.dtype == expected.dtype
+    assert actual.flags.c_contiguous and actual.flags.writeable
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=16*np.finfo(expected.dtype).eps)
+    if overhead:
+        np.testing.assert_array_equal(actual, expected)
+    # Downstream masks and coordinate selection still refer to the same pixels.
+    mask = np.indices(depth.shape).sum(axis=0) % 3 == 0
+    np.testing.assert_allclose(actual[mask, :2], expected[mask, :2], rtol=0,
+                               atol=16*np.finfo(expected.dtype).eps)
+    for key, original in copies.items():
+        np.testing.assert_array_equal(observation[key], original)
+
+
+def test_coordinate_planes_preserve_invalid_depth_and_empty_frames():
+    observation = frame()
+    observation['depth'][0, :4] = [0., np.nan, np.inf, -np.inf]
+    depth = observation['depth']; k = observation['intrinsics']
+    v, u = np.indices(depth.shape, dtype=np.float32)
+    with np.errstate(invalid='ignore'):
+        camera = np.stack([(u-k[0,2])*depth/k[0,0],
+                           (v-k[1,2])*depth/k[1,1], depth], axis=-1)
+        transform = observation['camera_to_base']
+        expected = camera @ transform[:3,:3].T + transform[:3,3]
+        actual = Perception.organized_points(observation)
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=4e-15, equal_nan=True)
+    assert np.array_equal(np.isfinite(actual), np.isfinite(expected))
+    observation['depth'] = depth[:0]
+    empty = Perception.organized_points(observation)
+    assert empty.shape == (0, 20, 3) and empty.flags.c_contiguous and empty.flags.writeable
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+def test_depth_preview_channel_cast_preserves_pixels_and_raw_evidence(tmp_path, dtype):
+    from PIL import Image
+    from perception_evidence import PerceptionEvidence
+
+    observation = frame()
+    depth = np.random.default_rng(61).uniform(-.5, 5., (20,20)).astype(dtype)
+    depth[0, :8] = [0., -1., np.nan, np.inf, -np.inf, 4., 1e-9, 2.]
+    observation['depth'] = depth
+    valid = np.isfinite(depth) & (depth > 0)
+    level = np.clip(np.where(valid, depth, 0) / 4., 0, 1)
+    expected = np.stack([255*level, 255*(1-abs(2*level-1)),
+                         255*(1-level)], axis=-1).astype(np.uint8)
+    expected[~valid] = 0
+    evidence = PerceptionEvidence(tmp_path)
+    artifacts = dict(input_npz='inputs/frame.npz', rgb_png='inputs/rgb.png',
+                     depth_png='inputs/depth.png')
+    evidence._write_frame(observation, artifacts)
+    evidence.close()
+    np.testing.assert_array_equal(np.asarray(Image.open(tmp_path/artifacts['depth_png'])), expected)
+    np.testing.assert_array_equal(np.asarray(Image.open(tmp_path/artifacts['rgb_png'])), observation['rgb'])
+    with np.load(tmp_path/artifacts['input_npz']) as archive:
+        assert set(archive.files) == set(observation)
+        for name, value in observation.items():
+            np.testing.assert_array_equal(archive[name], value)
 
 
 def adapter(tmp_path, register):
@@ -164,6 +303,7 @@ def test_depth_refinement_requires_a_nearby_foundationpose_initialization():
 def test_unchecked_crop_batching_installs_once_and_keeps_models_resident(tmp_path, monkeypatch):
     import trimesh
     import foundationpose_crop_batches
+    import foundationpose_mesh
     installed, built = [], []
     receipt = {'policy': 'fixed_native_crop_microbatches', 'batch_size': 32}
     monkeypatch.setattr(foundationpose_crop_batches, 'install_crop_batching',
@@ -173,6 +313,8 @@ def test_unchecked_crop_batching_installs_once_and_keeps_models_resident(tmp_pat
     def engine(*args, **kwargs):
         built.append(kwargs)
         return SimpleNamespace(diameter=np.float64(.4))
+    monkeypatch.setattr(foundationpose_mesh, 'instantiate_native',
+                        lambda factory, *args, **kwargs: factory(*args, **kwargs))
     monkeypatch.setitem(sys.modules, 'estimater', SimpleNamespace(FoundationPose=engine,
         ScorePredictor=lambda: SimpleNamespace(model=object()),
         PoseRefinePredictor=lambda: SimpleNamespace(model=object())))

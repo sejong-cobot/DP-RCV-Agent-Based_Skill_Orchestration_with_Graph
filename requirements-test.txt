@@ -1,0 +1,5 @@
+# CPU-only release and real GaP handover tests; no simulator/model packages.
+-r requirements-tools.txt
+scipy>=1.14,<2
+PyYAML>=6,<7
+pytest>=8.3,<10

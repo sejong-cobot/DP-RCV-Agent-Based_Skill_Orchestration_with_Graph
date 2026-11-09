@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import argparse
 import hashlib
 import json
 import os
@@ -149,16 +150,81 @@ def validate_name(name):
     return name
 
 
-def command_for(runtime, run, boxes, profile, bindings, *, gui=True):
+def select_profile(profile, *, scene_profile=None, planner_objective=None):
+    """Resolve explicit experiment overrides without mutating the input profile."""
+    arguments = list(profile['arguments'])
+    for flag, value, choices in (
+            ('--scene-profile', scene_profile, ('warehouse', 'h1-debug')),
+            ('--planner-objective', planner_objective, ('legacy', 'cycle_time'))):
+        if value is None:
+            continue
+        if value not in choices:
+            raise ValueError(f'Invalid {flag}: {value}')
+        retained = []
+        index = 0
+        while index < len(arguments):
+            item = arguments[index]
+            if item == flag:
+                if index + 1 >= len(arguments) or str(arguments[index + 1]).startswith('--'):
+                    raise ValueError(f'Missing value for {flag} in profile')
+                index += 2
+            elif str(item).startswith(flag + '='):
+                index += 1
+            else:
+                retained.append(item)
+                index += 1
+        arguments = [*retained, flag, value]
+    validate_experiment_arguments(arguments)
+    return {**profile, 'arguments': arguments}
+
+
+def validate_experiment_arguments(arguments):
+    """Reject unsupported experiment combinations before setup or snapshots."""
+    class ProfileParser(argparse.ArgumentParser):
+        def error(self, message):
+            raise ValueError('Invalid experiment profile: ' + message)
+
+    parser = ProfileParser(add_help=False, allow_abbrev=False)
+    parser.add_argument('--scene-profile', choices=('warehouse', 'h1-debug'), default='warehouse')
+    parser.add_argument('--planner-objective', choices=('legacy', 'cycle_time'), default='legacy')
+    parser.add_argument('--stations', nargs='+', type=int, default=[1, 2, 3])
+    parser.add_argument('--camera-topology', default='all')
+    parser.add_argument('--graph-profile', default='atomic')
+    parser.add_argument('--runtime-verification', default='full')
+    parser.add_argument('--trajectory-mode', default='curobo_v2')
+    args, _ = parser.parse_known_args(arguments)
+    if args.scene_profile == 'h1-debug' and (args.stations != [1] or args.camera_topology != 'active-pair'):
+        raise ValueError('h1-debug requires --stations 1 and --camera-topology active-pair')
+    if args.planner_objective == 'cycle_time' and (
+            args.graph_profile != 'unchecked' or args.runtime_verification != 'none'
+            or args.trajectory_mode != 'curobo_v2'):
+        raise ValueError('cycle_time requires unchecked, runtime-verification none and curobo_v2')
+
+
+def command_for(runtime, run, boxes, profile, bindings, *, gui=True, intervention=None, record_video=None,
+                action_recording=None, scene_profile=None, planner_objective=None):
     if type(boxes) is not int or not 1 <= boxes <= 24:
         raise ValueError('boxes must be an integer in 1..24')
+    if intervention and intervention.get('backend') == 'keyboard' and not gui:
+        raise ValueError('Keyboard intervention requires the simulator GUI')
+    profile = select_profile(profile, scene_profile=scene_profile, planner_objective=planner_objective)
     values = dict(bindings, RUNTIME_ROOT=str(runtime))
     # The public display mode takes precedence over profile flags. The native
     # runner uses absence of --gui for headless mode and has no --headless flag.
     arguments = [expand(str(value), values) for value in profile['arguments']
                  if str(value) not in ('--gui', '--headless')]
+    from .recording import validate_launch
+    recording = validate_launch(action_recording, run=run, arguments=arguments, intervention=intervention)
+    if record_video is False:
+        arguments = [value for value in arguments if value not in ('--video', '--record-views')]
+    elif record_video is True and '--video' not in arguments:
+        arguments.append('--video')
     if gui:
         arguments.append('--gui')
+    if intervention:
+        arguments.extend(['--human-intervention-config', str(runtime / 'intervention.json')])
+    if recording is not None:
+        arguments.extend(['--action-recording-config', str(runtime / 'action_recording.json')])
     return [str(runtime / '.venv-isaac/bin/python'),
             str(runtime / 'examples/isaac_warehouse/launch_trial.py'),
             '--output', str(run), '--timeout-seconds', str(profile['timeout_seconds']),
@@ -187,7 +253,8 @@ def resource_sample():
     return sample
 
 
-def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
+                   record_video=None, action_recording=None, scene_profile=None, planner_objective=None):
     """Resolve launch inputs without creating a run, checking a GPU, or spawning Isaac."""
     from .graphs import read_build
     name = validate_name(name)
@@ -198,15 +265,21 @@ def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=
     run = root / 'runs' / name
     if run.exists() or runtime.parent.exists():
         raise FileExistsError('Run names are immutable; choose a new name')
-    profile = read_json(profile_path or repository / 'configs/organized24.json')
+    profile = select_profile(read_json(profile_path or repository / 'configs/organized24.json'),
+                             scene_profile=scene_profile, planner_objective=planner_objective)
     return {'executed': False, 'dependencies_checked': False, 'run': str(run), 'gui': gui,
             'graph': artifact['path'] if artifact else None,
             'graph_sha256': artifact['sha256'] if artifact else None,
-            'command': command_for(runtime, run, boxes, profile, config['bindings'], gui=gui),
+            'command': command_for(runtime, run, boxes, profile, config['bindings'], gui=gui,
+                                   intervention=intervention, record_video=record_video,
+                                   action_recording=action_recording),
+            'human_intervention': intervention,
+            'action_recording': action_recording,
             'note': 'Actual launch creates relocated resource views before using these arguments'}
 
 
-def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True, intervention=None,
+           record_video=None, action_recording=None, scene_profile=None, planner_objective=None):
     from .graphs import read_build, install_built_graph
     name = validate_name(name)
     config = load_config(repository)
@@ -217,8 +290,15 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
     if run.exists() or snapshot.exists():
         raise FileExistsError('Run names are immutable; choose a new name')
     profile_path = profile_path or repository / 'configs/organized24.json'
-    profile = read_json(profile_path)
+    profile = select_profile(read_json(profile_path),
+                             scene_profile=scene_profile, planner_objective=planner_objective)
     runtime = snapshot / 'graph-as-policy'
+    from .recording import validate_launch
+    action_recording = validate_launch(action_recording, run=run,
+        arguments=profile['arguments'], intervention=intervention)
+    if intervention:
+        from .intervention import validate
+        validate(intervention, runtime=True)
     # Isaac Sim requires X11/XWayland on Linux and otherwise silently forces
     # --no-window, even when WAYLAND_DISPLAY is available.
     if gui and sys.platform.startswith('linux') and not os.environ.get('DISPLAY'):
@@ -232,15 +312,26 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
         raise ValueError('Dependency setup check failed: ' + json.dumps(failed or setup_report))
     resources = prepare_resources(snapshot / 'resources', bindings)
     bindings = resources['bindings']
-    command = command_for(runtime, run, boxes, profile, bindings, gui=gui)
+    command = command_for(runtime, run, boxes, profile, bindings, gui=gui,
+                          intervention=intervention, record_video=record_video,
+                          action_recording=action_recording)
     # All path/compile checks finish before starting the simulator.
     build = materialize(repository, runtime, bindings, runtime_links=runtime_links(bindings))
+    if action_recording is not None:
+        write_json(runtime / 'action_recording.json', action_recording)
+    if intervention:
+        from .intervention import prepare
+        prepare(runtime, intervention)
     if graph_artifact:
         install_built_graph(runtime, graph_artifact, build)
     run.mkdir(parents=True)
+    if action_recording is not None:
+        write_json(run / 'action_recording.json', action_recording)
+    if intervention:
+        write_json(run / 'intervention/config.json', intervention)
     source = source_hashes(snapshot)
     write_json(run / 'source_manifest.json', source)
-    write_json(run / 'profile.json', profile)
+    write_json(run / 'profile.json', {**profile, 'record_video_override': record_video})
     write_json(run / 'setup_check.json', setup_report)
     receipt = {'started_utc': utc(), 'command': command, 'runtime': str(runtime),
                'launcher_sha256': file_hash(Path(__file__)),

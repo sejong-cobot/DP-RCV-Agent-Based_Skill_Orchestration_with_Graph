@@ -12,6 +12,7 @@ def evaluate_online_station(station, state, policy, requested_count, limits, geo
     from evaluate import (
         expected_source_height,
         orientation_errors,
+        policy_observation_fields_allowed,
         recorded_pallet_center,
         recorded_pallet_size,
         recorded_source_layout,
@@ -185,13 +186,7 @@ def evaluate_online_station(station, state, policy, requested_count, limits, geo
             physical_transfer_count_matches_request=valid == requested_count,
             policy_verified_event_count_matches_request=len(events) == requested_count
             and all(x.get("success") for x in events),
-            policy_only_allowed_observation_fields=bool(
-                policy
-                and set(policy.get("observation_fields", []))
-                == {"cameras", "joint_positions", "joint_velocities", "vacuum_ok", "timestamp_s"}
-                and set(policy.get("camera_fields", []))
-                == {"rgb", "depth", "intrinsics", "camera_to_base"}
-            ),
+            policy_only_allowed_observation_fields=policy_observation_fields_allowed(policy),
             policy_imported_no_simulator_modules=bool(
                 policy and not policy.get("simulator_modules_loaded", ["missing"])
             ),

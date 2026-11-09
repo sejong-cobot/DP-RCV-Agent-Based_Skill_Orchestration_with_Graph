@@ -242,7 +242,8 @@ def test_sample_time_scale_uses_zone_at_actual_position():
 ])
 @pytest.mark.parametrize('distance_m', [.01, 1.05])
 def test_complete_unchecked_plan_skips_all_external_approvals(
-        tmp_path, monkeypatch, orientation_weight, loaded, joint_home, linear, expected_axes, distance_m):
+        tmp_path, monkeypatch, orientation_weight, loaded, joint_home, linear, expected_axes, distance_m,
+        clock_mode=None, cycle_time=False):
     import torch
     from kinematics import Kinematics
     from curobo_v2 import certificate, fixed_base_guard, payload_acceptance, inertial_calibration
@@ -282,6 +283,14 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         receipt=lambda: {'requested_factor': 1.20 if timing_loaded[-1] else 1.})
     orientation_factors = []
     planner.native_orientation = SimpleNamespace(begin=orientation_factors.append)
+    objective_requests = []
+    if cycle_time:
+        planner.planner_objective = 'cycle_time'
+        def update_objective(**kwargs):
+            assert not calls  # Updated before the existing single native solve.
+            objective_requests.append(kwargs)
+        planner.native_motion_objective = SimpleNamespace(update=update_objective,
+            receipt=lambda: {'name': 'cycle_time', 'active_for_request': not linear})
     planner.Criteria = lambda **kw: kw
     planner.Criteria.linear_motion = lambda **kw: {"linear_parameters": kw}
     planner.GoalToolPose = lambda **kw: kw
@@ -297,8 +306,36 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         'orientation_path_weight': orientation_weight}
     if joint_home:
         request['goal_q'] = (q + [0, 0, 0, 0, 0, np.pi]).tolist()
+    clock_calls = []
+    if clock_mode:
+        request['speed_zones'] = [{'end_fraction': .9, 'speed_m_s': .1},
+                                  {'end_fraction': 1., 'speed_m_s': .01}]
+        if clock_mode == 'uniform_lift':
+            request['speed_zones'] = [{'end_fraction': .1, 'speed_m_s': .05},
+                                      {'end_fraction': 1., 'speed_m_s': .1}]
+        def generate(**kwargs):
+            if clock_mode == 'uniform_lift':
+                raise AssertionError('Increasing lift zones must retain the existing native generator')
+            clock_calls.append(kwargs)
+            if clock_mode == 'fallback':
+                raise ValueError('No feasible start-preserving spatial clock')
+            return dict(data=data, certificate={'test_generation': True},
+                **{key: np.zeros((2, 6)) for key in ('native_controls', 'composite_controls',
+                   'clock_controls', 'cell_ticks', 'spatial_controls')})
+        monkeypatch.setattr(lean_module(), 'spatial_command_clock', generate)
     response = planner.plan(request)
     assert len(calls) == 1
+    if cycle_time:
+        assert len(objective_requests) == 1
+        assert objective_requests[0]['active'] is (not linear)
+        assert objective_requests[0]['speed_limit_m_s'] == request['speed_limit_m_s']
+        np.testing.assert_array_equal(objective_requests[0]['joint_velocity_limits'],
+            planner.kin.velocity*request['joint_velocity_fraction'])
+        assert response['evidence']['native_motion_objective']['active_for_request'] is (not linear)
+        assert response['motion_timing']['planner_objective'] == 'cycle_time'
+    else:
+        assert response['evidence']['native_motion_objective'] is None
+        assert response['motion_timing']['planner_objective'] == 'legacy'
     assert timing_loaded == [loaded]
     assert response['evidence']['native_timing_reserve']['requested_factor'] == (1.20 if loaded else 1.)
     if joint_home:
@@ -315,6 +352,25 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         assert calls[0][1] == {'max_attempts': 1}
         assert response['evidence']['native_plan_pose_calls'] == 1
     assert response['evidence']['checks_run'] == []
+    if clock_mode == 'uniform_lift':
+        assert not clock_calls
+        assert response['evidence']['control_sampling_backend'] == 'native_CUDA_uniform_cubic'
+        assert response['evidence']['spatial_clock_fallback_reason'] is None
+        assert response['evidence']['uniform_sampling_time_reserve_factor'] == 1.01
+        assert len(sample_calls) == 2
+        assert sample_calls[-1][-1] == int(np.ceil(sample_calls[0][-1]*
+            response['evidence']['nominal_clock_scale']))
+    elif clock_mode:
+        assert len(clock_calls) == 1
+        np.testing.assert_array_equal(clock_calls[0]['start_qd'], request['start_qd'])
+        if clock_mode == 'local':
+            assert response['evidence']['control_sampling_backend'] == 'CPU_quintic_clock_on_native_cubic'
+            assert response['evidence']['spatial_clock_generation_bounds'] == {'test_generation': True}
+            with np.load(response['evidence']['controls_file']) as saved:
+                assert 'native_controls' in saved and 'clock_controls' in saved
+        else:
+            assert response['evidence']['control_sampling_backend'] == 'native_CUDA_uniform_cubic'
+            assert response['evidence']['spatial_clock_fallback_reason'] == 'No feasible start-preserving spatial clock'
     if orientation_weight is not None:
         assert response['evidence']['orientation_path_policy'] == 'full_orientation_guidance'
         assert response['evidence']['native_linear_axis'] is None
@@ -338,6 +394,19 @@ def test_complete_unchecked_plan_skips_all_external_approvals(
         assert orientation_factors == [1.]
     with np.load(response['plan_file']) as saved:
         np.testing.assert_array_equal(saved['jerks'], data['jerks'])
+
+
+@pytest.mark.parametrize('clock_mode', ['local', 'fallback', 'uniform_lift'])
+def test_zoned_unchecked_command_generation_keeps_one_native_solve(tmp_path, monkeypatch, clock_mode):
+    test_complete_unchecked_plan_skips_all_external_approvals(
+        tmp_path, monkeypatch, None, True, False, True, None, 1.05, clock_mode)
+
+
+@pytest.mark.parametrize('linear', [False, True])
+def test_cycle_time_objective_updates_before_single_solve_and_disables_for_linear(tmp_path, monkeypatch, linear):
+    test_complete_unchecked_plan_skips_all_external_approvals(
+        tmp_path, monkeypatch, None, True, False, linear, None if linear else [0,0,0,1,1,0],
+        1.05, cycle_time=True)
 
 
 @pytest.mark.parametrize('seed_count', [1, 4])
@@ -409,3 +478,79 @@ def test_lm_seed_winding_is_normalized_before_native_ranking_without_new_ik(seed
     assert torch.all(result.solution[..., 0] > 2.) and torch.all(result.solution[..., 4] < -1.)
     assert receipt['seed_count_per_batch'] == seed_count
     assert receipt['changed_joint_count'] == seed_count*2
+
+
+def stopping_solver():
+    class Core:
+        def __init__(self):
+            self.config = SimpleNamespace(fixed_iters=True, num_iters=100, inner_iters=25,
+                cost_delta_threshold=0., cost_relative_threshold=0., convergence_iteration=10,
+                converged_ratio=.8, return_best_action=True, minimum_iters=None)
+            self.calls = []
+        def _dispatch(self, method, *args, **kwargs):
+            self.calls.append((method, args, kwargs))
+            return args[0] if args else None
+    class Optimizer:
+        def __init__(self): self._core = Core()
+        def optimize(self, seed, *, fail=False):
+            self._core._dispatch('_prepare_initial_iteration_state', seed)
+            for step in range(self._core.config.num_iters//self._core.config.inner_iters):
+                self._core._dispatch('_opt_iters', seed, stage=step)
+                if fail and step == 1: raise RuntimeError('native optimize failure')
+            return seed
+    return SimpleNamespace(optimizer=SimpleNamespace(optimizers=[Optimizer()]))
+
+
+def test_native_stagnation_only_changes_fixed_flag_and_preserves_return_value():
+    from curobo_v2.native_convergence import NativeConvergenceStopping
+    solver = stopping_solver()
+    other = stopping_solver()
+    optimizer = solver.optimizer.optimizers[0]
+    before = vars(optimizer._core.config).copy()
+    controller = NativeConvergenceStopping(solver)
+    assert vars(optimizer._core.config) == dict(before, fixed_iters=False)
+    assert other.optimizer.optimizers[0]._core.config.fixed_iters is True
+    token = object()
+    controller.begin()
+    assert optimizer.optimize(token) is token
+    row = controller.receipt()['optimizer_calls'][0]
+    assert row['maximum_iterations'] == row['iterations_executed'] == 100
+    assert row['graph_batches_executed'] == 4 and row['returned'] is True
+    assert len(optimizer._core.calls) == 5
+    assert optimizer._core.calls[0] == ('_prepare_initial_iteration_state', (token,), {})
+    assert optimizer._core.calls[-1] == ('_opt_iters', (token,), {'stage': 3})
+
+
+def test_native_stagnation_records_each_finetune_budget_and_freezes_receipts():
+    from curobo_v2.native_convergence import NativeConvergenceStopping
+    solver = stopping_solver()
+    optimizer = solver.optimizer.optimizers[0]
+    controller = NativeConvergenceStopping(solver)
+    controller.begin()
+    optimizer.optimize(object())
+    first = controller.receipt()
+    optimizer._core.config.num_iters = 50
+    optimizer.optimize(object())
+    receipt = controller.receipt()
+    assert [r['iterations_executed'] for r in receipt['optimizer_calls']] == [100, 50]
+    assert [r['maximum_iterations'] for r in receipt['optimizer_calls']] == [100, 50]
+    assert len(first['optimizer_calls']) == 1
+    controller.begin()
+    assert controller.receipt()['optimizer_calls'] == []
+    assert len(receipt['optimizer_calls']) == 2
+
+
+def test_native_stagnation_preserves_exception_and_counts_completed_dispatches():
+    from curobo_v2.native_convergence import NativeConvergenceStopping
+    solver = stopping_solver()
+    controller = NativeConvergenceStopping(solver)
+    with pytest.raises(RuntimeError, match='native optimize failure'):
+        solver.optimizer.optimizers[0].optimize(object(), fail=True)
+    row = controller.receipt()['optimizer_calls'][0]
+    assert row['returned'] is False and row['iterations_executed'] == 50
+
+
+def test_native_stagnation_rejects_missing_native_optimizer():
+    from curobo_v2.native_convergence import NativeConvergenceStopping
+    with pytest.raises(ValueError, match='Native trajectory gradient optimizer required'):
+        NativeConvergenceStopping(SimpleNamespace(optimizer=SimpleNamespace(optimizers=[])))

@@ -213,8 +213,12 @@ class PerceptionEvidence:
         depth = np.asarray(frame["depth"])
         valid = np.isfinite(depth) & (depth > 0)
         level = np.clip(np.where(valid, depth, 0) / 4.0, 0, 1)
-        colors = np.stack([255 * level, 255 * (1 - abs(2 * level - 1)),
-                           255 * (1 - level)], axis=-1).astype(np.uint8)
+        # Convert each channel before interleaving. The original operation
+        # builds a large strided float RGB array before this same uint8 cast;
+        # that copy can block the evidence writer and policy on A100 CPUs.
+        colors = np.stack([(255 * level).astype(np.uint8),
+                           (255 * (1 - abs(2 * level - 1))).astype(np.uint8),
+                           (255 * (1 - level)).astype(np.uint8)], axis=-1)
         colors[~valid] = 0
         Image.fromarray(colors).save(self.output / artifacts["depth_png"], compress_level=1)
 

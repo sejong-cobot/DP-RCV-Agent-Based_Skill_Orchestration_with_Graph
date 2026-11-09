@@ -1,4 +1,4 @@
-"""Seven-robot warehouse. Only this process imports USD and PhysX."""
+"""Warehouse or H1 debug cell. Only this process imports USD and PhysX."""
 
 import hashlib
 import json
@@ -54,7 +54,8 @@ class WarehousePlant:
                  initial_home_station_indices=None, camera_topology="all",
                  camera_station_indices=None, joint_velocity_feedforward=False,
                  lift100=False, lift100_extension_m=.120, lift100_visual_asset=None,
-                 runtime_verification='full'):
+                 runtime_verification='full', gui=False, scene_updates='physics',
+                 scene_profile='warehouse'):
         from layout import (
             A0912_BASES,
             BOX_SIZE,
@@ -64,11 +65,29 @@ class WarehousePlant:
             PALLET_SIZE,
             carton_centers,
             pallet_center,
+            scene_profile_configuration,
         )
+        self.scene_profile_metadata = scene_profile_configuration(
+            scene_profile, camera_topology=camera_topology,
+            camera_station_indices=camera_station_indices,
+            home_station_indices=initial_home_station_indices,
+            source_layout=source_layout, lift100=lift100)
+        self.scene_profile = scene_profile
         if runtime_verification not in ('full', 'none'):
             raise ValueError('Unknown runtime verification mode')
         self.runtime_verification = runtime_verification
+        if scene_updates not in ('physics', 'render'):
+            raise ValueError('Unknown scene output update mode')
+        self._scene_output = None
+        if scene_updates == 'render':
+            import carb.settings
+            from scene_output import DeferredSceneOutput
+
+            self._scene_output = DeferredSceneOutput(carb.settings.get_settings(), self._publish_native_scene)
         self.app, self.output = app, Path(output)
+        self.gui_enabled = bool(gui)
+        self.gui_render_interval_s = .05
+        self._last_render_started_s = -float('inf')
         self.source_layout = deepcopy(source_layout)
         self.lift100_metadata = None
         if type(lift100) is not bool:
@@ -77,10 +96,15 @@ class WarehousePlant:
             from lift100 import lift100_configuration, lift100_pallet_clearance
             from lift100_scene import build_lift100, bundled_lift100_asset
 
-            lift100_visual_asset = (bundled_lift100_asset(ROOT) if lift100_visual_asset is None
-                                    else Path(lift100_visual_asset))
-            if not lift100_visual_asset.is_file():
-                raise FileNotFoundError(lift100_visual_asset)
+            if scene_profile == 'h1-debug':
+                # The existing dimensioned proxy keeps the same support
+                # envelope without loading the optional manufacturer mesh.
+                lift100_visual_asset = None
+            else:
+                lift100_visual_asset = (bundled_lift100_asset(ROOT) if lift100_visual_asset is None
+                                        else Path(lift100_visual_asset))
+                if not lift100_visual_asset.is_file():
+                    raise FileNotFoundError(lift100_visual_asset)
             h1_source = (self.source_layout if self.source_layout
                          and self.source_layout['station_index'] == 0 else None)
             self.lift100_metadata = lift100_configuration(
@@ -118,7 +142,8 @@ class WarehousePlant:
             raise ValueError("Joint velocity feedforward must be boolean")
         self.joint_velocity_feedforward = joint_velocity_feedforward
         self.camera_station_indices = station_camera_indices(
-            camera_topology, len(H2017_BASES), camera_station_indices)
+            camera_topology, len(self.scene_profile_metadata['instantiated_station_indices']),
+            camera_station_indices)
         self.active = self.camera_station_indices[0]
         self.video_native_frames = {}
         self.contacts = []
@@ -138,11 +163,12 @@ class WarehousePlant:
         self.stage.DefinePrim("/World", "Xform")
         self.stage.SetDefaultPrim(self.stage.GetPrimAtPath("/World"))
         self.materials = make_materials(self.stage)
-        build_room(self.stage, self.materials)
+        build_room(self.stage, self.materials, scene_profile=scene_profile)
         self.robots, self.grippers, self.bases, self.boxes, self.box_meta = [], [], [], [], []
         hasset = DATA / "outputs/final/h2017_vision_assets/h2017_six_cup_pbr.usdc"
         aasset = DATA / "assets/warehouse/a0912_stationary.usdc"
-        for i, base in enumerate(H2017_BASES):
+        for i in self.scene_profile_metadata['instantiated_station_indices']:
+            base = H2017_BASES[i]
             base = np.asarray(base, dtype=float)
             if len(base) == 2:
                 base = np.r_[base, H2017_BASE_Z]
@@ -162,9 +188,10 @@ class WarehousePlant:
                 self.world.scene.add(SingleArticulation(path, name=f"h2017_{i + 1}"))
             )
             self.grippers.append(GripperView(paths=path + "/SurfaceGripper"))
-            workspace_ring(
-                self.stage, station + "/Envelope", base[:2], 1.7, self.materials["yellow"]
-            )
+            if scene_profile == 'warehouse':
+                workspace_ring(
+                    self.stage, station + "/Envelope", base[:2], 1.7, self.materials["yellow"]
+                )
             for name, key in [("Source", "source"), ("Target", "destination")]:
                 imported = (self.source_layout if self.source_layout
                             and self.source_layout["station_index"] == i and key == "source" else {})
@@ -200,7 +227,8 @@ class WarehousePlant:
                     }
                 )
         self.idle_robots = []
-        for i, base in enumerate(A0912_BASES):
+        for i in self.scene_profile_metadata['idle_robot_indices']:
+            base = A0912_BASES[i]
             base = np.asarray(base, dtype=float)
             if len(base) == 2:
                 base = np.r_[base, 0.0]
@@ -217,6 +245,13 @@ class WarehousePlant:
                 1.2,
                 self.materials["blue"],
             )
+        self.scene_profile_metadata.update(
+            instantiated_h2017_count=len(self.robots),
+            instantiated_a0912_count=len(self.idle_robots),
+            instantiated_carton_count=len(self.boxes),
+            carton_count_by_station={str(i): sum(row['station'] == i for row in self.box_meta)
+                                    for i in self.scene_profile_metadata['instantiated_station_indices']},
+        )
         for p in self.stage.Traverse():
             if p.IsA(UsdPhysics.RevoluteJoint) and "/Stations/" in str(p.GetPath()):
                 drive = UsdPhysics.DriveAPI.Get(p, "angular")
@@ -245,6 +280,8 @@ class WarehousePlant:
         self._create_cameras(sensor_resolution=sensor_resolution, seed=seed,
                              camera_mount=camera_mount, camera_height_m=camera_height_m,
                              observation_top_z_m=observation_top_z_m)
+        if scene_profile == 'h1-debug' and self.gui_enabled:
+            self._set_debug_view()
         self.world.reset()
         from initial_posture import station_home_joints
 
@@ -268,7 +305,7 @@ class WarehousePlant:
         self.video = None
         self.step(480)
         for _ in range(12):
-            self.world.render()
+            self.render_scene()
         self.contact_subscription = (
             omni.physx.get_physx_simulation_interface().subscribe_contact_report_events(
                 self.audit_contact
@@ -290,6 +327,16 @@ class WarehousePlant:
                 macro_block_size=16,
             )
         self.set_render_products()
+
+    def _set_debug_view(self):
+        """Frame H1 in the GUI without allocating another sensor or render product."""
+        from isaacsim.core.utils.viewports import set_camera_view
+
+        set_camera_view(eye=np.array([5.1, -2.4, 3.6]),
+                        target=np.array([2.15, 1.8, .9]))
+        # The viewport utility can return without a window during startup;
+        # this records the request, not evidence of a displayed frame.
+        self.scene_profile_metadata['gui_view_request'] = 'h1_workcell_perspective'
 
     def _create_cameras(self, *, sensor_resolution, seed, camera_mount,
                         camera_height_m, observation_top_z_m):
@@ -447,6 +494,10 @@ class WarehousePlant:
         return deepcopy(tags)
 
     def audit_contact(self, headers, data):
+        if getattr(self, 'runtime_verification', 'full') == 'none':
+            from unchecked_plant import record_contacts
+            record_contacts(self, headers, data, PhysicsSchemaTools.intToSdfPath)
+            return
         for h in headers:
             paths = [
                 str(PhysicsSchemaTools.intToSdfPath(h.actor0)),
@@ -454,19 +505,6 @@ class WarehousePlant:
             ]
             robot_paths = [p for p in paths if "/Robot/" in p and "/Stations/" in p]
             if not robot_paths:
-                continue
-            if getattr(self, 'runtime_verification', 'full') == 'none':
-                impulse = sum(float(np.linalg.norm(data[i].impulse))
-                    for i in range(h.contact_data_offset, h.contact_data_offset + h.num_contact_data))
-                if impulse > .01:
-                    station_names = {p.split('/')[3] for p in robot_paths}
-                    joints = {name: self.robots[int(name[1:]) - 1].get_joint_positions().tolist()
-                              for name in station_names if name.startswith('H')}
-                    self.contacts.append({'time': self.tick / 240, 'bodies': paths, 'impulse_Ns': impulse,
-                        'classification': None, 'classification_performed': False,
-                        'measured_joint_positions': joints,
-                        'contact_points_world_m': [np.asarray(data[i].position, dtype=float).tolist()
-                            for i in range(h.contact_data_offset, h.contact_data_offset + h.num_contact_data)]})
                 continue
             other = [p for p in paths if p not in robot_paths]
             if (
@@ -517,13 +555,72 @@ class WarehousePlant:
                     {"time": self.tick / 240, "bodies": paths, "impulse_Ns": impulse}
                 )
 
-    def step(self, n):
-        assert threading.get_ident() == self.main_thread
+    def _profile(self):
         profile = getattr(self, "_step_profile", None)
         if profile is None:
             from step_profile import StepProfile
             self._step_profile = profile = StepProfile()
         self.step_profile_summary = profile.summary
+        return profile
+
+    def render_scene(self, component="render_external", *, wait_for_complete=False):
+        """Record every plant render and share its time with the GUI scheduler."""
+        self.publish_scene_output()
+        profile = self._profile()
+        started = profile.clock()
+        try:
+            if wait_for_complete:
+                from scene_output import complete_native_render
+                complete_native_render()
+            else:
+                self.world.render()
+        finally:
+            profile.record(component, started)
+        self._last_render_started_s = started
+
+    def render_image_frames(self, count=4):
+        """Warm image products, then complete their current frame in deferred mode."""
+        for index in range(count):
+            self.render_scene(wait_for_complete=(index == count - 1 and
+                getattr(self, '_scene_output', None) is not None))
+
+    def _publish_native_scene(self):
+        """Publish current PhysX output to rendering and USD without a step."""
+        import carb.settings
+
+        profile = self._profile()
+        started = profile.clock()
+        try:
+            local = bool(carb.settings.get_settings().get('/physics/outputVelocitiesLocalSpace'))
+            # USD-only output leaves rigid-body rendering at an old pose even
+            # when USD reads agree with PhysX. Publish Fast Cache as well.
+            omni.physx.get_physx_interface().update_transformations(True, True, True, local)
+        finally:
+            profile.record('scene_output_publish', started)
+
+    def publish_scene_output(self):
+        from scene_output import publish_scene_output
+        return publish_scene_output(self)
+
+    def render_gui_if_due(self, *, in_step=False):
+        """One wall-clock GUI budget, shared by automatic and manual control.
+
+        Rendering drives Kit's native input processing. A recent camera/video
+        render also serviced the UI, so it satisfies this budget already.
+        Headless physics never creates GUI-only renders.
+        """
+        if not getattr(self, 'gui_enabled', False):
+            return False
+        profile = self._profile()
+        if (profile.clock() - getattr(self, '_last_render_started_s', -float('inf'))
+                < getattr(self, 'gui_render_interval_s', .05)):
+            return False
+        self.render_scene('gui_render_step' if in_step else 'gui_render_external')
+        return True
+
+    def step(self, n):
+        assert threading.get_ident() == self.main_thread
+        profile = self._profile()
         clock, record = profile.clock, profile.record
         for _ in range(n):
             step_started = clock()
@@ -533,6 +630,9 @@ class WarehousePlant:
                 try:
                     self.world.step(render=False)
                 finally:
+                    output = getattr(self, '_scene_output', None)
+                    if output is not None:
+                        output.mark_dirty()
                     record("world_step", started)
                 if self.contacts and getattr(self, 'runtime_verification', 'full') != 'none':
                     raise RuntimeError(f"Unexpected physical contact: {self.contacts[-1]}")
@@ -546,11 +646,7 @@ class WarehousePlant:
                             record("stream_before_render", started)
                     pending_stream = stream is not None and stream.pending is not None
                     if self.video is not None or self.capture_requested or pending_stream:
-                        started = clock()
-                        try:
-                            self.world.render()
-                        finally:
-                            record("world_render", started)
+                        self.render_scene("world_render")
                         if stream is not None:
                             started = clock()
                             try:
@@ -586,6 +682,7 @@ class WarehousePlant:
                                 raise RuntimeError("Invalid robot encoders")
                     finally:
                         record("encoder_audit", started)
+                self.render_gui_if_due(in_step=True)
             finally:
                 record("step_total", step_started)
 
@@ -609,7 +706,7 @@ class WarehousePlant:
         )
         self.set_render_products(review=True)
         for _ in range(4):
-            self.world.render()
+            self.render_scene()
         self.set_render_products()
 
     def sensors(self):
@@ -931,6 +1028,7 @@ class WarehousePlant:
         return summary
 
     def snapshot(self, name):
+        self.publish_scene_output()
         self.set_render_products(review=True)
         for i in range(len(self.robots)):
             # Preserve the actual spring target, including its gravity term.
@@ -945,8 +1043,7 @@ class WarehousePlant:
                 UsdPhysics.DriveAPI.Get(prim, "angular").GetTargetPositionAttr().Set(
                     float(np.rad2deg(angle))
                 )
-        for _ in range(4):
-            self.world.render()
+        self.render_image_frames()
         image = self.robot_video_frame()
         if image is None:
             raise RuntimeError("No complete native RGB frame for snapshot")
@@ -996,8 +1093,7 @@ class WarehousePlant:
                 return
             self.set_render_products(overview=True)
             try:
-                for _ in range(4):
-                    self.world.render()
+                self.render_image_frames()
                 image = self.robot_video_frame()
                 if image is None:
                     raise RuntimeError("No complete native RGB pair for overview")
@@ -1008,10 +1104,8 @@ class WarehousePlant:
         ceiling = UsdGeom.Imageable(self.stage.GetPrimAtPath("/World/Room/Ceiling"))
         self.set_render_products(overview=True)
         ceiling.MakeInvisible()
-        for _ in range(8):
-            self.world.render()
+        self.render_image_frames(8)
         Image.fromarray(self.overview_camera.get_rgba()[:, :, :3]).save(self.output / f"{name}.png")
         ceiling.MakeVisible()
-        for _ in range(8):
-            self.world.render()
+        self.render_image_frames(8)
         self.set_render_products()

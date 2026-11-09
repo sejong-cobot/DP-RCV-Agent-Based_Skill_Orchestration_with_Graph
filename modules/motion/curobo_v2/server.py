@@ -392,14 +392,17 @@ class NativePlanner:
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--output',required=True);parser.add_argument('--robot-config')
     parser.add_argument('--runtime-verification',choices=['full','none'],default='full')
+    parser.add_argument('--planner-objective',choices=['legacy','cycle_time'],default='legacy')
     args=parser.parse_args();output=Path(args.output);output.mkdir(parents=True,exist_ok=True)
+    if args.planner_objective!='legacy' and args.runtime_verification!='none':
+        parser.error('--planner-objective cycle_time requires --runtime-verification none')
     protocol=os.fdopen(os.dup(sys.stdout.fileno()),'w',buffering=1)
     os.dup2(sys.stderr.fileno(),sys.stdout.fileno())
     def emit(value):protocol.write(json.dumps(value)+'\n');protocol.flush()
     try:
         if args.runtime_verification=='none':
             from curobo_v2.unchecked import LeanNativePlanner
-            planner=LeanNativePlanner(output,args.robot_config)
+            planner=LeanNativePlanner(output,args.robot_config,planner_objective=args.planner_objective)
         else:planner=NativePlanner(output,args.robot_config)
         emit(planner.ready)
         for line in sys.stdin:

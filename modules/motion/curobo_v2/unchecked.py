@@ -19,6 +19,7 @@ NATIVE_MAXIMUM_DT = .25
 NATIVE_IK_SEEDS = 64
 NATIVE_TRAJOPT_SEEDS = 1
 LOADED_POST_OPTIMIZATION_TIME_FACTOR = 1.20
+UNIFORM_SAMPLING_TIME_RESERVE = 1.01
 IK_GOAL_SEED_POLICY = 'nearest_legal_revolute_equivalent_to_measured_start'
 
 
@@ -164,6 +165,33 @@ def command_time_scale(data, *, tcp_speed, fraction, speed_limit, zones,
                float(np.max(tcp_speed/speeds)))
 
 
+def spatial_command_clock(*, knots, start, start_qd, end, knot_dt, request, kin):
+    """Generate a local clock on the native curve, retaining its request start.
+
+    The free-space native clock fixes the four starting controls, including
+    supplied velocity. Keep its first span's duration so the initial commanded
+    velocity is preserved. Timing bounds drive clock generation here; no pose,
+    collision, tracking or task approval is added to unchecked execution.
+    """
+    from spline_motion import _fk_jacobian_batch
+    from .zone_retime import retime_zones
+
+    start = np.asarray(start, np.float32).astype(float)
+    end = np.asarray(end, np.float32).astype(float)
+    qd = np.asarray(start_qd, np.float32).astype(float)
+    padded = np.vstack([start + np.arange(-1, 3)[:, None]*qd*knot_dt,
+                        np.asarray(knots, float)[:-1], np.tile(end, (4, 1))])
+    reaches = np.array([sum(np.linalg.norm(t[:3, 3]) for t in kin.origins[i+1:])+.18
+                        for i in range(6)])
+    result = retime_zones(knots=knots, start_q=start, end_q=end, native_knot_dt=knot_dt,
+        native_controls=padded, preserve_start_clock=True, probe_count=33,
+        zones=request['speed_zones'], speed_limit_m_s=request['speed_limit_m_s'],
+        joint_velocity_limits=kin.velocity*request['joint_velocity_fraction'], reaches=reaches,
+        fk_batch=lambda values: _fk_jacobian_batch(kin, values)[:2], goal=request['goal'])
+    result['native_controls'] = padded
+    return result
+
+
 def apply_canonical_inertials_unchecked(planner, urdf):
     from .inertial_calibration import canonical_inertials, native_dynamics_rollouts
     import torch
@@ -214,7 +242,9 @@ class NativeLoadedLinearOrientation:
 
 
 class LeanNativePlanner:
-    def __init__(self, output, robot_config=None):
+    def __init__(self, output, robot_config=None, *, planner_objective='legacy'):
+        if planner_objective not in ('legacy', 'cycle_time'):
+            raise ValueError('Unknown native planner objective')
         import torch
         import curobo.runtime as runtime
         from curobo.motion_planner import MotionPlanner, MotionPlannerCfg
@@ -224,6 +254,7 @@ class LeanNativePlanner:
         from kinematics import Kinematics
         from .attachments import NativeAttachments
         from .native_payload_rollout import NativePayloadWorldRollout
+        from .native_self_collision import native_self_collision_builder
         from .robot_config import build_robot_config, PAYLOAD
 
         began = time.perf_counter()
@@ -234,17 +265,20 @@ class LeanNativePlanner:
         self.GoalToolPose, self.SceneCfg = GoalToolPose, SceneCfg
         self.Criteria = ToolPoseCriteria
         self.kin = Kinematics()
+        self.planner_objective = planner_objective
         self.sequence = 0
         config_path = Path(robot_config) if robot_config else build_robot_config(
             self.output/'robot', runtime_verification='none')
         self.robot_config = json.loads(config_path.read_text())
-        cfg = MotionPlannerCfg.create(robot=self.robot_config,
-            scene_model={'cuboid': {'warmup_far': {'dims': [.01]*3, 'pose': [0,0,-10,1,0,0,0]}}},
-            collision_cache={'obb': 64}, num_ik_seeds=NATIVE_IK_SEEDS,
-            num_trajopt_seeds=NATIVE_TRAJOPT_SEEDS,
-            position_tolerance=.0003, orientation_tolerance=.003,
-            use_cuda_graph=True, self_collision_check=True, random_seed=123,
-            optimizer_collision_activation_distance=.005)
+        self.native_self_collision = {}
+        with native_self_collision_builder(self.native_self_collision):
+            cfg = MotionPlannerCfg.create(robot=self.robot_config,
+                scene_model={'cuboid': {'warmup_far': {'dims': [.01]*3, 'pose': [0,0,-10,1,0,0,0]}}},
+                collision_cache={'obb': 64}, num_ik_seeds=NATIVE_IK_SEEDS,
+                num_trajopt_seeds=NATIVE_TRAJOPT_SEEDS,
+                position_tolerance=.0003, orientation_tolerance=.003,
+                use_cuda_graph=True, self_collision_check=True, random_seed=123,
+                optimizer_collision_activation_distance=.005)
         # The default .2 s retiming cap can clip the time needed by a slow,
         # orientation-guided HOME curve while physical acceleration stays 2.
         cfg.trajopt_solver_config.maximum_trajectory_dt = NATIVE_MAXIMUM_DT
@@ -261,9 +295,17 @@ class LeanNativePlanner:
         # enforces the complete payload box against every world cuboid.
         self.payload_world = NativePayloadWorldRollout(self.planner)
         self.native_orientation = NativeLoadedLinearOrientation(self.planner)
+        self.native_motion_objective = None
+        if planner_objective == 'cycle_time':
+            from .native_motion_objective import NativeMotionTimeObjective
+            self.native_motion_objective = NativeMotionTimeObjective(self.planner)
+            self.native_motion_objective.update(joint_velocity_limits=self.kin.velocity*.35,
+                                                speed_limit_m_s=.24)
         self.attachments = NativeAttachments(self.planner, PAYLOAD)
         self.dynamics_rollouts = apply_canonical_inertials_unchecked(
             self.planner, self.robot_config['robot_cfg']['kinematics']['urdf_path'])
+        from .native_convergence import NativeConvergenceStopping
+        self.native_stopping = NativeConvergenceStopping(self.planner.trajopt_solver)
         self.planner.warmup(enable_graph=False, num_warmup_iterations=1)
         torch.cuda.synchronize()
         # Native retiming needs a small reserve when measured start velocity
@@ -297,6 +339,11 @@ class LeanNativePlanner:
             'native_trajopt_seeds': self.planner.trajopt_solver.config.num_seeds,
             'native_collision_batching_enabled': self._restore_collision_batches is not None,
             'native_collision_batch_warmup': self.native_collision_batches,
+            'native_self_collision_builds': self.native_self_collision,
+            'native_convergence_stopping': self.native_stopping.receipt(),
+            'planner_objective': planner_objective,
+            'native_motion_objective': (None if self.native_motion_objective is None else
+                                        self.native_motion_objective.receipt()),
             'scope': 'Native model initialization and warmup only; no independent acceptance or source verification.'}
         (self.output/'ready.json').write_text(json.dumps(self.ready, indent=2)+'\n')
 
@@ -420,6 +467,13 @@ class LeanNativePlanner:
             'goal_q': self.tensor(joint_goal).reshape(1,1,6),
             'native_pose_solve': self.native_pose_solve}
         self.native_timing.begin(loaded=request['payload'] is not None)
+        motion_objective = getattr(self, 'native_motion_objective', None)
+        if motion_objective is not None:
+            motion_objective.update(
+                joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'],
+                speed_limit_m_s=request['speed_limit_m_s'], active=not request['linear'])
+        if getattr(self, 'native_stopping', None) is not None:
+            self.native_stopping.begin()
         result = solve_native_once(self.planner, native_goal, current, **options)
         native = result.get_interpolated_plan()
         end = (native.position.detach().cpu().numpy().reshape(-1,6)[-1]
@@ -430,22 +484,66 @@ class LeanNativePlanner:
         native_dt = float(raw.knot_dt.reshape(-1)[0].item())
         steps = max(1,int(np.ceil(native_dt/DT)))
         data = self._sample(raw, current, self.state(end), steps)
+        # Local timing pays off when a later slow zone would stretch the
+        # complete path. Keep the existing generator for increasing lift
+        # zones: their native plans already approach the response deadline.
+        zone_speeds = [min(request['speed_limit_m_s'], z['speed_m_s'])
+                       for z in (request['speed_zones'] or [])]
+        spatial_zones = (bool(np.any(np.diff(zone_speeds) < 0)) and
+                         np.linalg.norm(direction) >= 1e-7)
         poses, jacobian, _ = _fk_jacobian_batch(self.kin, data['positions'])
         tcp_speed = np.linalg.norm(np.einsum('nij,nj->ni',jacobian,data['velocities']),axis=1)
         fraction = np.clip((poses[:,:3,3]-first[:3,3])@direction/max(float(direction@direction),1e-20),0,1)
         scale = command_time_scale(data, tcp_speed=tcp_speed, fraction=fraction,
-            speed_limit=request['speed_limit_m_s'], zones=request['speed_zones'],
+            speed_limit=request['speed_limit_m_s'], zones=None if spatial_zones else request['speed_zones'],
             joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'])
+        uniform_time_reserve = 1.
         if scale > 1.:
+            if not spatial_zones:
+                # Native resampling rebuilds the boundary controls from the
+                # measured start velocity. Its rates therefore do not scale
+                # exactly as an unchanged zero-velocity curve would. Reserve
+                # 1% on this nominal clock; keep the same single resampling
+                # call, measured boundary, and all requested limits.
+                uniform_time_reserve = UNIFORM_SAMPLING_TIME_RESERVE
+                scale *= uniform_time_reserve
             steps = int(np.ceil(steps*scale))
             data = self._sample(raw, current, self.state(end), steps)
+        zoned, clock_fallback = None, None
+        if spatial_zones:
+            try:
+                zoned = spatial_command_clock(knots=raw.knot.detach().cpu().numpy().reshape(-1,6),
+                    start=start, start_qd=request.get('start_qd', [0.]*6), end=end,
+                    knot_dt=steps*DT, request=request, kin=self.kin)
+            except ValueError as error:
+                # A clock that cannot retain the measured start uses the
+                # existing native uniform generator, without another solve.
+                clock_fallback = str(error)
+                poses, jacobian, _ = _fk_jacobian_batch(self.kin, data['positions'])
+                tcp_speed = np.linalg.norm(np.einsum('nij,nj->ni',jacobian,data['velocities']),axis=1)
+                fraction = np.clip((poses[:,:3,3]-first[:3,3])@direction/max(float(direction@direction),1e-20),0,1)
+                zone_scale = command_time_scale(data, tcp_speed=tcp_speed, fraction=fraction,
+                    speed_limit=request['speed_limit_m_s'], zones=request['speed_zones'],
+                    joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'])
+                if zone_scale > 1.:
+                    uniform_time_reserve = UNIFORM_SAMPLING_TIME_RESERVE
+                    zone_scale *= uniform_time_reserve
+                    steps = int(np.ceil(steps*zone_scale))
+                    data = self._sample(raw, current, self.state(end), steps)
+                scale *= zone_scale
+            else:
+                data = zoned['data']
         data = _executable_arrays(data)
         path = self.output/(plan_id+'.npz')
         np.savez(path, **data)
         controls_path = self.output/(plan_id+'.controls.npz')
-        np.savez(controls_path, knots=raw.knot.detach().cpu().numpy().reshape(-1,6),
-                 start_q=start, start_qd=request.get('start_qd',[0.]*6), goal_q=end,
-                 native_knot_dt=native_dt, effective_knot_dt=steps*DT, steps_per_span=steps)
+        control_arrays = dict(knots=raw.knot.detach().cpu().numpy().reshape(-1,6),
+            start_q=start, start_qd=request.get('start_qd',[0.]*6), goal_q=end,
+            native_knot_dt=native_dt, effective_knot_dt=steps*DT, steps_per_span=steps)
+        if zoned is not None:
+            control_arrays.update({key: zoned[key] for key in
+                ('native_controls', 'composite_controls', 'clock_controls', 'cell_ticks', 'spatial_controls')})
+        np.savez(controls_path, **control_arrays)
         evidence = {'planner': 'curobo.motion_planner.MotionPlanner', 'plan_id': plan_id,
             'runtime_verification': 'none', 'checks_run': [], 'native_plan_success': True,
             'native_plan_pose_calls': int(joint_goal is None),
@@ -462,6 +560,10 @@ class LeanNativePlanner:
             'native_time_margin_epsilon': NATIVE_TIME_MARGIN,
             'native_maximum_trajectory_dt': NATIVE_MAXIMUM_DT,
             'native_timing_reserve': self.native_timing.receipt(),
+            'planner_objective': getattr(self, 'planner_objective', 'legacy'),
+            'native_motion_objective': None if motion_objective is None else motion_objective.receipt(),
+            'native_convergence_stopping': (self.native_stopping.receipt()
+                if getattr(self, 'native_stopping', None) is not None else None),
             'ik_goal_seed_policy': IK_GOAL_SEED_POLICY,
             'native_ik_goal_seed': dict(self.native_goal_seed),
             'native_lm_seed_representation': dict(self.native_lm_seed),
@@ -476,19 +578,26 @@ class LeanNativePlanner:
             'native_rotation_cost_scalar_scope': 'Trajectory optimizer terminal and nonterminal cost; IK and convergence weights unchanged.',
             'native_loaded_linear_orientation_axis_factors': ([1., 1., 1.]
                 if axis is not None and request['payload'] is not None else None),
-            'control_sampling_backend': 'native_CUDA_uniform_cubic',
+            'control_sampling_backend': ('native_CUDA_uniform_cubic' if zoned is None else
+                                         'CPU_quintic_clock_on_native_cubic'),
             'orientation_path_weight': request.get('orientation_path_weight'),
             'orientation_path_weight_semantics': 'Legacy request applies native quaternion axis factors before angle calculation; not a scalar cost multiplier.',
             'orientation_path_policy': ('full_orientation_guidance' if request.get('orientation_path_weight') is not None else
                 'linear_motion' if request['linear'] else
                 'roll_pitch_guidance_yaw_free'),
-            'nominal_clock_scale': scale, 'speed_zone_policy': 'sampled_spatial_zones_uniform_clock_generation',
-            'start_velocity_policy': 'Measured qd supplied to native optimization and resampled boundary; no settle or continuity approval.',
+            'nominal_clock_scale': scale if zoned is None else None,
+            'uniform_sampling_time_reserve_factor': uniform_time_reserve if zoned is None else None,
+            'speed_zone_policy': ('sampled_spatial_zones_uniform_clock_generation' if zoned is None else
+                                  'spatial_zones_local_clock_generation'),
+            'spatial_clock_generation_bounds': None if zoned is None else zoned['certificate'],
+            'spatial_clock_fallback_reason': clock_fallback,
+            'start_velocity_policy': 'Request start_qd supplied to native optimization and command boundary; worker planning-boundary records identify raw or estimated velocity. Local clock retains the first native span duration. No settle or continuity approval.',
             'geometry_scope': 'Native inherited robot/tool search geometry; fixed-base omitted, payload interior spheres plus exact box/world native rollout geometry, no external approval.',
-            'scope': 'One native planning call followed by nominal native command generation. No independent pose, collision, derivative, gravity, hash or task approval.'}
+            'scope': 'One native planning call followed by command generation. Zoned curves use explicit CPU time parameterization with generation bounds. No independent pose, collision, tracking, gravity, hash or task approval.'}
         response = {'status': 'success', 'plan_id': plan_id, 'plan_file': str(path),
             'start_position': first[:3,3].tolist(), 'motion_timing': {
                 'effective_speed_limit_m_s': request['speed_limit_m_s'],
+                'planner_objective': getattr(self, 'planner_objective', 'legacy'),
                 'joint_velocity_fraction': request['joint_velocity_fraction'], 'planner_mode': 'curobo_v2',
                 'runtime_verification': 'none', 'commanded_motion_sim_seconds': len(data['positions'])*DT},
             'evidence': evidence}

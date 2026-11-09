@@ -5,6 +5,7 @@ planning call or a post-plan acceptance check. Native robot, tool and interior
 payload sphere checks remain enabled. The complement covers world cuboids;
 it does not claim additional exact payload/robot or continuous-time coverage.
 """
+from copy import copy
 from functools import partial
 
 import torch
@@ -30,8 +31,9 @@ def source_contact_center(center, rotation, dims, tcp_rotation,
     Only the compression branch against the designated source support is
     represented here. Vertical departure over the support is continuous at
     separation; lateral edge departure does not model spring transients.
-    Inertia and sphere proxies retain the nominal rigid
-    attachment; this geometric term does not simulate spring forces.
+    World queries use this same displacement for the box and its interior
+    spheres. Inertia and self-collision retain the nominal rigid attachment;
+    this geometric term does not simulate spring forces.
     """
     up = -tcp_rotation[..., :, 2]
     delta = center-support_center
@@ -101,17 +103,41 @@ class NativePayloadWorldRollout:
             'arithmetic': 'Explicit FP32 component products and sums; unaffected by native TF32 matmul policy.',
             'capacity': capacity, 'managers': [], 'world_obstacle_count': 0,
             'scope': 'All world cuboids at each native evaluated state; existing robot/self checks retained; no external acceptance or retry.'}
-        seen = set()
+        seen, scene_stores = set(), {}
         for role, rollout in rollouts:
+            params = rollout.transition_model.robot_model.config.kinematics_config
+            payload_index = params.link_name_to_idx_map['attached_object']
+            sphere_mask = params.link_sphere_idx_map == payload_index
             for manager in rollout._cost_manager_list:
-                if id(manager) in seen or not manager.has_cost('scene_collision'):
+                if not manager.has_cost('scene_collision'):
+                    continue
+                scene_cost = manager.get_cost('scene_collision')
+                # Resolve static membership before CUDA capture. Scene costs
+                # can be shared across managers, but their sphere ordering
+                # must agree before reusing this wrapper and fixed mask.
+                if id(scene_cost) in scene_stores:
+                    if not torch.equal(scene_stores[id(scene_cost)], sphere_mask):
+                        raise ValueError('Shared native scene cost has inconsistent payload sphere ordering')
+                else:
+                    if sphere_mask.numel() != scene_cost.config.num_spheres:
+                        raise ValueError('Native payload sphere mask differs from scene cost capacity')
+                    scene_stores[id(scene_cost)] = sphere_mask
+                    scene_cost.forward = partial(self._scene_forward,
+                        native_forward=scene_cost.forward, payload_mask=sphere_mask)
+                if id(manager) in seen:
                     continue
                 seen.add(id(manager))
-                scene_cost = manager.get_cost('scene_collision')
                 manager.compute_costs = partial(self._compute_costs,
                     native_compute=manager.compute_costs, scene_cost=scene_cost)
                 self.receipt['managers'].append({'role': role,
+                    'payload_sphere_capacity': int(sphere_mask.sum().item()),
                     'native_scene_activation_distance': scene_cost.config.activation_distance.detach().cpu().tolist()})
+        self.receipt['sphere_world_geometry'] = {
+            'policy': 'same_source_contact_translation_as_full_payload_obb',
+            'unique_native_scene_costs': len(scene_stores),
+            'scope': 'Only active attached_object world-query sphere centers translate; radii, robot/tool '
+                     'spheres, native scene weights and all world obstacles are unchanged. '
+                     'Self-collision and dynamics retain nominal rigid attachment.'}
 
     def storage_pointers(self):
         return {name: value.data_ptr() for name, value in vars(self).items()
@@ -161,12 +187,12 @@ class NativePayloadWorldRollout:
                 'stiffness_per_cup_n_m': 20000., 'damping_per_cup_n_s_m': 200.,
                 'asset_source': 'isaac_h2017_palletizing/assets.py suction_point transZ',
                 'continuity_scope': 'Vertical source departure; no lateral-edge spring transient simulation.',
-                'scope': 'Same full OBB translation for every world obstacle; nominal rigid inertia and interior spheres unchanged; no spring-force simulation.'}
+                'scope': 'Same full OBB and interior-sphere translation for every world obstacle; '
+                         'nominal rigid inertia and self-collision unchanged; no spring-force simulation.'}
         self.receipt.update(world_obstacle_count=n, payload_enabled=payload is not None,
                             source_support_contact=evidence, support_contact_allowance=None)
 
-    def _compute_costs(self, state, *args, native_compute, scene_cost, **kwargs):
-        collection = native_compute(state, *args, **kwargs)
+    def _payload_geometry(self, state):
         poses = state.tool_poses
         index = poses.tool_frames.index('six_cup_tcp')
         tcp_rotation = quaternion_matrix(poses.quaternion[..., index, :])
@@ -175,9 +201,31 @@ class NativePayloadWorldRollout:
         # axes. Explicit component products avoid changing native math policy.
         center = poses.position[..., index, :] + (tcp_rotation*self.payload_translation).sum(-1)
         rotation = (tcp_rotation.unsqueeze(-1)*self.payload_rotation).sum(-2)
-        center, _, support_gap = source_contact_center(center, rotation, self.payload_dims,
+        center, deflection, support_gap = source_contact_center(center, rotation, self.payload_dims,
             tcp_rotation, self.support_center, self.support_rotation, self.support_dims,
             self.support_enabled)
+        shift = -tcp_rotation[..., :, 2]*deflection.unsqueeze(-1)
+        return center, rotation, shift, support_gap
+
+    def _scene_forward(self, state, *args, native_forward, payload_mask, **kwargs):
+        """Use one compliant world geometry without mutating the native state.
+
+        The unchanged native scene query sees every obstacle once. Its
+        autograd input retains both native FK and compression derivatives.
+        Self-collision and dynamics never receive this shallow query copy.
+        """
+        _, _, shift, _ = self._payload_geometry(state)
+        spheres = state.robot_spheres
+        active_payload = payload_mask & (spheres[..., 3] > 0)
+        centers = torch.where(active_payload.unsqueeze(-1),
+                              spheres[..., :3]+shift.unsqueeze(-2), spheres[..., :3])
+        query = copy(state)
+        query.robot_spheres = torch.cat((centers, spheres[..., 3:]), dim=-1)
+        return native_forward(query, *args, **kwargs)
+
+    def _compute_costs(self, state, *args, native_compute, scene_cost, **kwargs):
+        collection = native_compute(state, *args, **kwargs)
+        center, rotation, _, support_gap = self._payload_geometry(state)
         separation = obb_signed_separation(center, rotation, self.payload_dims,
             self.world_center, self.world_rotation, self.world_dims)
         separation = torch.where(self.support_mask,

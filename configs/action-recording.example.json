@@ -1,0 +1,10 @@
+{
+  "run_id": "record_trial/h1",
+  "action_frame": "H1/robot_base",
+  "gripper_tool_id": "H1/six_cup_tcp",
+  "sensor_frame_id": "H1/source_optical",
+  "data_origin": "recorded",
+  "model_version": null,
+  "calibration_version": null,
+  "candidate_generator_version": null
+}

@@ -8,6 +8,8 @@ simulator object state nor the outcome of a previous commanded move is an input.
 import functools
 import json
 import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import cv2
@@ -50,6 +52,8 @@ class UncheckedPerception:
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.recipe = dict(recipe or {})
+        self.model_residency = self.recipe.get('model_residency', 'resident')
+        self._model_sessions = {}
         self.evidence = PerceptionEvidence(self.output / 'evidence',
                                           asynchronous=bool(self.recipe.get('perception_fast', False)))
         self.inference_lock = threading.RLock()
@@ -60,22 +64,51 @@ class UncheckedPerception:
         self.timings = []
         self._selection_context = None
 
+    def _model_output(self, name):
+        if self.model_residency != 'phased':
+            return self.output / name
+        index = self._model_sessions.get(name, 0)
+        self._model_sessions[name] = index + 1
+        return self.output / name / f'session_{index:04d}'
+
+    @contextmanager
+    def _model_phase(self, name):
+        """In phased mode the inference result survives; GPU services do not."""
+        attributes = {'sam3': 'sam3_service', 'foundationpose': 'pose_estimator',
+                      'graspgen': 'grasp_estimator'}
+        attribute = attributes[name]
+        started = time.perf_counter()
+        try:
+            yield {'sam3': self._ensure_sam3, 'foundationpose': self._ensure_pose,
+                   'graspgen': self._ensure_grasp}[name]()
+        finally:
+            if self.model_residency == 'phased':
+                service = getattr(self, attribute)
+                if service is not None:
+                    service.close()
+                    setattr(self, attribute, None)
+                    with (self.output / 'model_residency.jsonl').open('a') as stream:
+                        stream.write(json.dumps(dict(model=name, event='released',
+                            wall_seconds=time.perf_counter()-started,
+                            session=self._model_sessions.get(name, 1)-1,
+                            wall_time_s=time.time()))+'\n')
+
     def _ensure_sam3(self):
         if self.sam3_service is None:
-            self.sam3_service = Sam3Service(self.output/'sam3', python=self.recipe['sam3_python'],
+            self.sam3_service = Sam3Service(self._model_output('sam3'), python=self.recipe['sam3_python'],
                 repo=self.recipe['sam3_repo'], checkpoint=self.recipe['sam3_checkpoint'],
                 confidence_threshold=float(self.recipe.get('sam3_confidence_threshold', .5)), validation_mode='none')
         return self.sam3_service
 
     def _ensure_pose(self):
         if self.pose_estimator is None:
-            self.pose_estimator = FoundationPoseEstimator(self.output/'foundationpose',
+            self.pose_estimator = FoundationPoseEstimator(self._model_output('foundationpose'),
                 self.recipe.get('pose_model_manifest') or DEFAULT_MODEL, validation_mode='none')
         return self.pose_estimator
 
     def _ensure_grasp(self):
         if self.grasp_estimator is None:
-            self.grasp_estimator = SuctionGraspEstimator(self.output/'graspgen', kin=None,
+            self.grasp_estimator = SuctionGraspEstimator(self._model_output('graspgen'), kin=None,
                 num_grasps=int(self.recipe.get('graspgen_num_grasps', 4096)),
                 seed=int(self.recipe.get('graspgen_seed', 0)),
                 model_profile=self.recipe.get('graspgen_model_profile', 'finetuned_six_cup_v1'),
@@ -84,6 +117,9 @@ class UncheckedPerception:
 
     def prewarm_models(self):
         with self.inference_lock:
+            if self.model_residency == 'phased':
+                return dict(semantic_backend='sam3', validation_mode='none',
+                            model_residency='phased', deferred_until_skill=True)
             return dict(semantic_backend='sam3', validation_mode='none',
                         sam3=self._ensure_sam3().prewarm(), foundationpose=self._ensure_pose().prewarm(),
                         graspgen=self._ensure_grasp().prewarm())
@@ -138,8 +174,8 @@ class UncheckedPerception:
             timestamp = observation['timestamp_s']
             label = f'source_{self.index:02d}_unchecked'
             self.index += 1
-            with self.evidence.capture(frame, label, timestamp):
-                semantic = self.call('sam3.segment_text', self._ensure_sam3().segment_text,
+            with self._model_phase('sam3') as service, self.evidence.capture(frame, label, timestamp):
+                semantic = self.call('sam3.segment_text', service.segment_text,
                                      image=frame['rgb'], prompt='cardboard box', validation_mode='none')
             self._selection_context = dict(phase='segmented', frame=frame, timestamp=timestamp,
                                            label=label, semantic=semantic)
@@ -181,8 +217,8 @@ class UncheckedPerception:
         with self.inference_lock:
             context = self._context_for('selected')
             frame, selected = context['frame'], context['selected']
-            with self.evidence.capture(frame, context['label'], context['timestamp']):
-                pose = self.call('foundationpose.register_unchecked', self._ensure_pose().register_unchecked,
+            with self._model_phase('foundationpose') as service, self.evidence.capture(frame, context['label'], context['timestamp']):
+                pose = self.call('foundationpose.register_unchecked', service.register_unchecked,
                     frame=frame, mask=selected['mask'], dimensions_xy=selected['size'][:2],
                     label=context['label'])
                 selected.update(pose)
@@ -201,8 +237,19 @@ class UncheckedPerception:
             frame, label, timestamp = context['frame'], context['label'], context['timestamp']
             selected, proposals = context['selected'], context['proposals']
             semantic, pose = context['semantic'], context['pose']
-            with self.evidence.capture(frame, label, timestamp):
-                grasp = self.call('graspgen.suction_pose_unchecked', self._ensure_grasp().estimate_unchecked,
+            recording_candidates = None
+            with self._model_phase('graspgen') as service, self.evidence.capture(frame, label, timestamp):
+                estimate = service.estimate_unchecked
+                if 'action_recording' in self.recipe:
+                    def estimate(**kwargs):
+                        nonlocal recording_candidates
+                        value = service.estimate_unchecked(**kwargs, record_candidates=True)
+                        # The candidate set belongs to the dedicated action log.
+                        # Strip it before self.call/evidence serialize the normal
+                        # grasp result, so instrumentation does not duplicate it.
+                        recording_candidates = value.pop('recording_candidates')
+                        return value
+                grasp = self.call('graspgen.suction_pose_unchecked', estimate,
                                  frame=frame, obj=selected, label=label, timestamp_s=timestamp)
                 result = dict(selected=selected, proposals=proposals, scene_proposals=proposals,
                               selected_proposal_index=context['selected_proposal_index'],
@@ -222,6 +269,8 @@ class UncheckedPerception:
             with (self.output/'unchecked_selection.jsonl').open('a') as stream:
                 stream.write(json.dumps(dumpable(summary))+'\n')
             context.update(phase='grasped')
+            if recording_candidates is not None:
+                result['recording_candidates'] = recording_candidates
             return result
 
     def select(self, observation):
@@ -233,7 +282,7 @@ class UncheckedPerception:
             return self.estimate_grasp()
 
     def close(self):
-        for service in (self.sam3_service, self.grasp_estimator):
-            if service is not None:
+        for service in (self.sam3_service, self.pose_estimator, self.grasp_estimator):
+            if service is not None and hasattr(service, 'close'):
                 service.close()
         self.evidence.close()

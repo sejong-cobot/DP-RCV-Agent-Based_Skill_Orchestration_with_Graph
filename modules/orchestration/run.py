@@ -22,6 +22,12 @@ add_options(parser)
 parser.add_argument('--lift100', action=argparse.BooleanOptionalAction, default=True)
 parser.add_argument('--lift100-extension-m', type=float, default=.120)
 parser.add_argument("--output", default="outputs/isaac_warehouse/trial")
+parser.add_argument('--policy-worker-launcher', type=Path,
+                    help='Executable receiving the complete worker command for an external compute host')
+parser.add_argument('--human-intervention-config', type=Path,
+                    help='Opt-in same-scene keyboard/VR handover configuration')
+parser.add_argument('--action-recording-config', type=Path,
+                    help='Opt-in pre-action logging for one unchecked station')
 parser.add_argument("--stations", type=int, nargs="+", default=[1, 2, 3])
 parser.add_argument("--limit", type=int, default=16)
 parser.add_argument("--source-layout", type=Path,
@@ -46,6 +52,10 @@ parser.add_argument("--payload-mass-kg", type=float, default=None,
                     help="Explicit workpiece mass bound for planning; does not change scene carton mass")
 parser.add_argument("--seed", type=int, default=1)
 parser.add_argument("--physics-threads", type=int, default=0)
+parser.add_argument('--scene-updates', choices=('physics', 'render'), default='physics',
+                    help='Publish USD every physics step or at render/motion boundaries in unchecked execution')
+parser.add_argument('--scene-profile', choices=('warehouse', 'h1-debug'), default='warehouse',
+                    help='Full warehouse or H1 only, with the same H1 inventory and room collision geometry')
 parser.add_argument("--capture-only", action="store_true")
 parser.add_argument("--video", action="store_true")
 parser.add_argument("--record-views", action="store_true",
@@ -109,12 +119,49 @@ parser.add_argument("--fault-case", default=None,
 parser.add_argument("--fault-sensor-trigger", choices=("observation_2", "graph_select", "graph_transport"),
                     default="observation_2", help="Harness-only timing: graph_select preserves commissioning; graph_transport is for held_view_once")
 args = parser.parse_args()
+recording_options = None
+if args.action_recording_config:
+    from action_recording import validate_config
+    try:
+        recording_options = validate_config(json.loads(args.action_recording_config.read_text()))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    if (len(args.stations) != 1 or args.graph_profile != 'unchecked'
+            or args.runtime_verification != 'none' or args.capture_only):
+        parser.error('Action recording requires one unchecked station with runtime-verification none')
+    if args.human_intervention_config:
+        parser.error('Action recording does not support intervention/retry attempt identities')
+    if recording_options['run_id'] != f'{Path(args.output).name}/h{args.stations[0]}':
+        parser.error('Action recording run_id must match output run name and station')
+    if recording_options['data_origin'] != 'recorded':
+        parser.error('Simulator action recording requires data_origin=recorded')
+if args.policy_worker_launcher and not (args.policy_worker_launcher.is_file()
+                                       and os.access(args.policy_worker_launcher, os.X_OK)):
+    parser.error('--policy-worker-launcher must be an executable file')
+human_options = None
+if args.human_intervention_config:
+    human_options = json.loads(args.human_intervention_config.read_text())
+    if len(args.stations) != 1 or args.graph_profile != 'unchecked' or args.runtime_verification != 'none':
+        parser.error('Human handover requires one station and the unchecked graph profile')
+    human_backend = human_options.get('backend', 'vr')
+    if human_backend not in ('vr', 'keyboard'):
+        parser.error('Human intervention backend must be vr or keyboard')
+    if human_backend == 'keyboard' and not args.gui:
+        parser.error('Keyboard handover requires --gui')
+    if human_backend == 'vr' and not Path(human_options['xr_experience']).is_file():
+        parser.error('VR OpenXR experience not found; install the VR repository IsaacLab revision')
 if args.payload_mass_kg is not None and not 0. < args.payload_mass_kg < float('inf'):
     parser.error("--payload-mass-kg must be finite and positive")
 if args.record_views and (not args.video or len(args.stations) != 1):
     parser.error("--record-views requires --video and exactly one --stations value")
 if args.camera_topology == "active-pair" and len(args.stations) != 1:
     parser.error("--camera-topology active-pair requires one active station")
+if args.scene_profile == 'h1-debug' and (args.stations != [1] or args.camera_topology != 'active-pair'):
+    parser.error('--scene-profile h1-debug requires --stations 1 and --camera-topology active-pair')
+try:
+    recipe_options(args)
+except ValueError as error:
+    parser.error(str(error))
 if args.persistent_pose_tracking and (len(args.stations) != 1 or args.pose_backend != "foundationpose"):
     parser.error("Persistent tracking requires one station and FoundationPose")
 if not 0.1 <= args.tracking_stream_hz <= 2.:
@@ -139,6 +186,8 @@ if not 32 <= args.graspgen_num_grasps <= 4096:
     parser.error("--graspgen-num-grasps must be between32 and4096")
 if not 0 <= args.physics_threads <= 32:
     parser.error("Physics thread count must be between 0 and 32 (0 = single-threaded)")
+if args.scene_updates == 'render' and (args.graph_profile != 'unchecked' or args.runtime_verification != 'none'):
+    parser.error('--scene-updates render requires the unchecked graph and runtime-verification none')
 if args.inspection_background_memory and (
         args.inspection_volume != "upright_yaw" or len(args.stations) != 1 or args.fault_case):
     parser.error("Static inspection background requires upright volume, one active station and no injected faults")
@@ -176,7 +225,9 @@ os.environ.setdefault("HF_HOME", "@@HF_CACHE@@")
 os.environ.setdefault("XDG_CACHE_HOME", "@@CACHE_ROOT@@")
 from isaacsim import SimulationApp
 
-app = SimulationApp({"headless": not args.gui, "width": 1280, "height": 960, "anti_aliasing": 3})
+app_settings = {"headless": not args.gui, "width": 1280, "height": 960, "anti_aliasing": 3}
+app = (SimulationApp(app_settings, experience=human_options['xr_experience'])
+       if human_options and human_options.get('backend', 'vr') == 'vr' else SimulationApp(app_settings))
 import carb
 import omni.kit.app
 import omni.physx
@@ -205,9 +256,11 @@ from layout import layout
 from PIL import Image
 from plant import WarehousePlant
 from runtime_measurements import RuntimeMeasurements
+from human_intervention import InterventionCoordinator, InterventionRequested
 from zivid_sensor import sensor_capture_profile
 
 plant = worker = injector = recorder = None
+intervention = None
 tracking_writer = None
 tracking_descriptor_path = None
 runtime_measurements = RuntimeMeasurements()
@@ -350,8 +403,24 @@ try:
         lift100=args.lift100,
         lift100_extension_m=args.lift100_extension_m,
         runtime_verification=args.runtime_verification,
+        gui=args.gui,
+        scene_updates=args.scene_updates,
+        scene_profile=args.scene_profile,
     )
+    report['scene_profile'] = plant.scene_profile_metadata
+    report['layout']['instantiated_station_indices'] = plant.scene_profile_metadata['instantiated_station_indices']
+    report['motion_configuration']['planner_objective'] = args.planner_objective
     report['runtime_verification'] = args.runtime_verification
+    report['presentation_configuration'] = {
+        'gui': args.gui, 'gui_refresh_hz': 20. if args.gui else 0.,
+        'video': args.video, 'record_views': args.record_views,
+        'gui_render_policy': 'shared_wall_clock_budget_reuses_plant_renders',
+        'automatic_motion_scene_updates': args.scene_updates,
+    }
+    if human_options:
+        intervention = InterventionCoordinator(plant, out, human_options)
+        plant.human_intervention = intervention
+        intervention.open_input()
     report['runtime_verification_metadata'] = plant.runtime_verification_metadata
     report['lift100'] = plant.lift100_metadata
     report["initial_home_posture"] = plant.initial_home_posture
@@ -427,6 +496,10 @@ try:
                 workspace['payload_mass_upper_kg'] = args.payload_mass_kg
                 workspace['payload_mass_source'] = 'explicit_workpiece_specification'
             workspace['calibration_source'] = 'Commissioned fixed cell/pallet/Lift100 geometry, no carton state'
+            if human_options:
+                workspace['human_intervention'] = human_options
+            if recording_options is not None:
+                workspace['action_recording'] = recording_options
             recipe_file.write_text(json.dumps(workspace, indent=2) + '\n')
             recipe_args = ['--recipe', str(recipe_file)]
             address = f"/tmp/warehouse-{uuid.uuid4().hex[:12]}.sock"
@@ -436,6 +509,8 @@ try:
             ):
                 worker = subprocess.Popen(
                     [
+                        *([str(args.policy_worker_launcher.absolute())]
+                          if args.policy_worker_launcher else []),
                         str(ROOT / (".venv-foundationpose" if args.pose_backend == "foundationpose"
                                     else ".venv-perception") / "bin/python"),
                         str(HERE / "worker.py"),
@@ -490,6 +565,8 @@ try:
                 last = time.monotonic()
                 station_report = {"station": station, "success": False}
                 while worker.poll() is None:
+                    if intervention:
+                        intervention.poll()
                     if conn.poll(0.001):
                         try:
                             with runtime_measurements.measure("ipc_receive"):
@@ -503,15 +580,20 @@ try:
                             break
                         try:
                             with runtime_measurements.measure("adapter_" + request["op"]):
-                                if request["op"] == "tracking_control":
-                                    data = plant.configure_tracking_stream(request["object_id"])
-                                else:
-                                    data = injector.handle(request) if injector else plant.handle(request)
-                            if recorder:
+                                def native_command():
+                                    if request['op'] == 'tracking_control':
+                                        return plant.configure_tracking_stream(request['object_id'])
+                                    return injector.handle(request) if injector else plant.handle(request)
+                                response = (intervention.dispatch(request, native_command) if intervention
+                                            else {'ok': True, 'data': native_command()})
+                                data = response.get('data', {})
+                            if recorder and response.get('ok'):
                                 with runtime_measurements.measure("recorder_" + request["op"]):
                                     recorder.response(request, data)
                             with runtime_measurements.measure("ipc_send_" + request["op"]):
-                                conn.send({"ok": True, "data": data})
+                                conn.send(response)
+                        except InterventionRequested as exc:
+                            conn.send({'ok': False, 'intervention_requested': True, 'error': str(exc)})
                         except Exception as exc:
                             # Detailed simulation diagnostics remain in the
                             # parent traceback and evaluator record only.
@@ -547,6 +629,10 @@ except Exception as exc:
     report["error"] = str(exc)
     traceback.print_exc()
 finally:
+    if intervention:
+        intervention.close()
+        report['human_intervention'] = {'events': intervention.events,
+                                       'physical_success_inferred': False}
     if recorder:
         report["view_recording"] = recorder.summary()
     if injector:

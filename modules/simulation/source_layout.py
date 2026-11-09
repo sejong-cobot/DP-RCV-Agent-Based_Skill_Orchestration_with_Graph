@@ -182,7 +182,8 @@ def _load_source_layout_unchecked(path, station_index, transform_mode, contract,
     if transform_mode not in ('align_warehouse', 'translation_only'):
         raise ValueError('Unsupported source transform format')
     path = Path(path).resolve()
-    data = json.loads(path.read_bytes(), parse_constant=_reject_constant)
+    raw = path.read_bytes()
+    data = json.loads(raw, parse_constant=_reject_constant)
     pallet = data['pallet']
     translation_only = transform_mode == 'translation_only'
     bottom_center = list(pallet_center(station_index, 'source'))
@@ -215,7 +216,10 @@ def _load_source_layout_unchecked(path, station_index, transform_mode, contract,
               bottom_center[1] - size[1] / 2, bottom_center[1] + size[1] / 2]
     base = H2017_BASES[station_index]
     result = {
-        'schema_version': '1', 'source_file': str(path), 'source_sha256': None,
+        # Bind the manifest to the same bytes parsed above. This is evidence
+        # recording only; unchecked loading still performs no approval gate.
+        'schema_version': '1', 'source_file': str(path),
+        'source_sha256': hashlib.sha256(raw).hexdigest(),
         'source_export_schema_version': data['schema_version'],
         'source_declared_physics': data['physics'], 'source_title': data.get('title'),
         'station_index': station_index, 'source_contract': contract, 'transform_mode': transform_mode,

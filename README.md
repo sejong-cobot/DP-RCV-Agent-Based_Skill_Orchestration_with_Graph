@@ -16,6 +16,12 @@
 
 두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
 
+MLOps 연결에는 선택적으로 [관측·후보·선택 기록](docs/action-recording.md)을 켤 수 있습니다. 행동 전 RGB-D와 전체 흡착 후보를 보존하고 실제 접촉 명령에 선택 ID를 연결합니다. 기본 실행에서는 꺼져 있으며, 동작·물리 성공 판정과는 별도 기록 기능입니다.
+
+[H1 디버깅 장면과 플래너 실험](docs/debug-cell.md)은 `--scene-profile h1-debug --planner-objective cycle_time`으로 선택합니다. 다른 로봇과 장식을 생성하지 않고 H1의 원본 박스·팔레트·충돌 조건을 유지합니다. 자유 이동 경로에 시간 대용 비용을 추가하며 접촉·하강 속도는 유지합니다. 실제 GPU 실행과 사이클 개선율은 별도로 확인해야 합니다.
+
+[하강 시간 조정](docs/motion-retiming.md)은 같은 공간 경로와 속도·가속도 제한 안에서 네 가지 시간 배분 후보 중 가장 빠른 것을 선택합니다. 저장 경로 세 건의 CPU 재계산에서 기준 동작 시간이 약 18–19% 감소했으며, 새 시뮬레이션의 전체 소요 시간 개선율은 아직 측정하지 않았습니다.
+
 ## 환경 설정
 
 **Ubuntu 24.04, CUDA 12.8** 기준으로 진행했습니다.
@@ -137,6 +143,10 @@ python3 palletizing.py run-in-simulator --boxes 24 --name organized24_001
 
 실행 이름은 매번 새로 지정합니다. 실제 실행 없이 명령만 확인하려면 `--dry-run`을 붙입니다. 각 실행은 초기 장면에서 시작합니다.
 
+화면에서 조작하는 시험에는 `--no-record-video`를 추가해 영상과 뷰 녹화를 끌 수 있습니다.
+이 옵션에서도 인식용 RGB-D 캡처와 GUI 입력은 동작합니다. 옵션을 생략하면 프로필의
+녹화 설정을 따르며, `--record-video`로 영상 녹화를 켤 수 있습니다.
+
 ## 구조
 
 스킬을 그래프로 연결하는 구조는 [GaP (Graph-as-Policy)](https://graph-robots.github.io/gap/)를 참고했습니다.
@@ -207,6 +217,20 @@ flowchart TD
 스킬 완료는 해당 추론 또는 명령 처리가 끝났다는 의미이며, 실제 파지·배치 성공 판정과 구분합니다. 요청한 상자 수만큼 명령 시퀀스를 완료하면 종료합니다. 12 성공·실패 검증은 향후 확장 단계이며 현재 실행 루프에는 포함되지 않습니다.
 
 기본 설정은 [organized24.json](configs/organized24.json)입니다. H1 한 대, 카메라 높이 3.2m, 상자 24개(400×300×240mm·3kg)를 사용합니다. 모듈별 입출력은 [모듈 설명](docs/modules.md)에 있습니다.
+
+## 키보드·VR 사용자 개입
+
+첫 복구 시험은 `run-in-simulator --keyboard-intervention`으로 할 수 있습니다.
+GUI에서 `F1`으로 개입하고 `Shift`와 이동 키로 조작한 뒤, 소스 복원·그리퍼 해제 후
+`F5`로 새 관측부터 재시도합니다. VR 저장소·Quest·CloudXR·Doosan SDK 없이 동작합니다.
+실제 파지 실패의 자동 감지는 아직 없으며, 사람이 화면을 보고 요청하거나 스킬 실행
+예외가 발생했을 때 개입합니다. [키보드 시험 절차와 조작 키](docs/keyboard-intervention.md)를 참고합니다.
+
+`run-in-simulator --vr-intervention`으로 현재 장면의 로봇을 Quest 3로 넘겨받을 수 있습니다.
+사용자 요청 또는 스킬 실행 오류에서 자동 명령을 멈추고
+`DP-RCV-VR_Teleoperation`의 입력·FK/IK 제어를 연결합니다.
+장면 복원 확인과 그리퍼 해제 후 새 관측부터 재개하며 개입 기록을 보존합니다.
+설치 조건, `intervene` 명령과 검증 범위는 [VR 개입 문서](docs/vr-intervention.md)에 있습니다.
 
 
 

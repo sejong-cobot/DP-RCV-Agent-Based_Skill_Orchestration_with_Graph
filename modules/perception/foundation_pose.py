@@ -6,6 +6,7 @@ accepted by this adapter.
 """
 
 import copy
+import functools
 import hashlib
 import json
 import os
@@ -213,7 +214,11 @@ class FoundationPoseEstimator:
                     from foundationpose_crop_batches import install_crop_batching
                     self.crop_batching = install_crop_batching(batch_size=32)
             mesh = trimesh.load(model["model_path"], force="mesh", process=False)
-            engine = FoundationPose(mesh.vertices, mesh.vertex_normals, mesh=mesh,
+            factory = FoundationPose
+            if getattr(self, 'validation_mode', 'checked') == 'none':
+                from foundationpose_mesh import instantiate_native
+                factory = functools.partial(instantiate_native, FoundationPose)
+            engine = factory(mesh.vertices, mesh.vertex_normals, mesh=mesh,
                 scorer=self.predictors[0], refiner=self.predictors[1], debug=0,
                 debug_dir=str(self.output / "native_debug" / model_id))
             # NumPy 2 otherwise builds float64 crop offsets in upstream.
@@ -229,6 +234,19 @@ class FoundationPoseEstimator:
         predictors = getattr(self, "predictors", None)
         return ({"score": id(predictors[0].model), "refiner": id(predictors[1].model)}
                 if predictors is not None else {})
+
+    def close(self):
+        """Drop owned CUDA models and mesh state at an optional phase boundary."""
+        import gc
+
+        with self.inference_lock:
+            self.estimators.clear()
+            self.predictors = None
+            self.__dict__.pop('estimator', None)
+            gc.collect()
+            torch = sys.modules.get('torch')
+            if torch is not None and torch.cuda.is_initialized():
+                torch.cuda.empty_cache()
 
     def prewarm(self):
         """Load learned predictors once and attest their actual CUDA tensors."""
@@ -249,6 +267,8 @@ class FoundationPoseEstimator:
                     "predictor_cache_ids": self.predictor_cache_ids(),
                     "crop_batching": copy.deepcopy(getattr(self, "crop_batching", None)),
                     "mesh_cache_ids": {key: id(engine) for key, engine in self.estimators.items()},
+                    "mesh_diameter_backend": ('bounded_coordinatewise_same_native_sample'
+                        if validation_mode == 'none' else 'upstream_dense_pairwise'),
                     "weights_sha256": dict(self.provenance["weights_sha256"]),
                     "model_manifest_sha256": self.provenance["model_manifest_sha256"],
                     "upstream_commit": self.provenance["upstream_commit"],

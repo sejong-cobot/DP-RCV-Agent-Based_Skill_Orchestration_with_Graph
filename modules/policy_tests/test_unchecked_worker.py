@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import gap
 import numpy as np
+import pytest
 from gap_core.tools import ToolRegistry
 from scipy.spatial.transform import Rotation
 
@@ -14,6 +15,99 @@ from unchecked_worker import UncheckedWarehousePolicy, install_skills, make_dest
 # First observed HOME encoders from the closed release_full24_02 request 0.
 OBSERVED_HOME_Q = np.array([3.1619935035705566, .2794540524482727,
     -1.798068881034851, -.0004078882629983127, -1.623253345489502, .02017580345273018])
+
+
+def close_velocity_reply():
+    from unchecked_plant import close_velocity_estimate
+    rate = np.array([.001, -.002, .003, -.004, .005, -.006])
+    samples = [{'timestamp_s': i/240, 'joint_positions': (OBSERVED_HOME_Q + rate*i/240).tolist(),
+                'raw_joint_velocities': [.06]*6} for i in range(9)]
+    reply = {'joint_positions': np.asarray(samples[-1]['joint_positions']),
+             'joint_velocities': np.full(6, .06), 'vacuum_ok': False}
+    reply['joint_velocity_estimate'] = close_velocity_estimate(samples, reply, 8/240)
+    return reply, rate
+
+
+def policy_with_close_response():
+    reply, rate = close_velocity_reply()
+    p = UncheckedWarehousePolicy.__new__(UncheckedWarehousePolicy)
+    p.last_sensor_state = {}
+    p.conn = SimpleNamespace(send=lambda message: None, recv=lambda: {'ok': True, 'data': reply})
+    p.request('vacuum', closed=True)
+    return p, reply, rate
+
+
+def test_close_velocity_is_used_only_once_for_loaded_lift_and_preserves_raw_state():
+    p, reply, rate = policy_with_close_response()
+    selected, receipt = p._motion_start_velocity(operation='lift', loaded=True, departure_contact=True)
+    np.testing.assert_allclose(selected, rate, atol=2e-13, rtol=0)
+    np.testing.assert_array_equal(p.qd, reply['joint_velocities'])
+    np.testing.assert_array_equal(p.last_sensor_state['joint_velocities'], reply['joint_velocities'])
+    assert 'joint_velocity_estimate' not in p.last_sensor_state
+    assert receipt['source'] == 'vacuum_close_encoder_window' and receipt['estimator_used'] is True
+    assert receipt['estimate']['samples'] == reply['joint_velocity_estimate']['samples']
+    again, proof = p._motion_start_velocity(operation='lift', loaded=True, departure_contact=True)
+    np.testing.assert_array_equal(again, reply['joint_velocities'])
+    assert proof['fallback_reason'] == 'no_current_close_estimate'
+
+
+@pytest.mark.parametrize('operation,loaded,departure', [
+    ('approach.contact', False, False), ('transfer', True, False), ('lift', False, True),
+])
+def test_other_motion_consumes_close_estimate_without_using_it(operation, loaded, departure):
+    p, reply, _ = policy_with_close_response()
+    actual, receipt = p._motion_start_velocity(operation=operation, loaded=loaded, departure_contact=departure)
+    np.testing.assert_array_equal(actual, reply['joint_velocities'])
+    assert receipt['fallback_reason'] == 'not_loaded_source_departure'
+    assert p._close_velocity_estimate is None
+
+
+@pytest.mark.parametrize('operation,kwargs', [('wait', {'steps': 1}), ('vacuum', {'closed': False}),
+                                           ('trajectory', {}), ('observe', {})])
+def test_any_new_ipc_command_invalidates_the_close_estimate(operation, kwargs):
+    p, reply, _ = policy_with_close_response()
+    # Even an accidentally repeated estimate in another response cannot renew it.
+    p.request(operation, **kwargs)
+    actual, receipt = p._motion_start_velocity(operation='lift', loaded=True, departure_contact=True)
+    np.testing.assert_array_equal(actual, reply['joint_velocities'])
+    assert receipt['fallback_reason'] == 'no_current_close_estimate'
+
+
+def test_invalid_or_mismatched_close_estimate_falls_back_without_zeroing_velocity():
+    for reason in ('unavailable', 'position_changed', 'velocity_changed', 'nonfinite'):
+        p, _, _ = policy_with_close_response()
+        if reason == 'unavailable':
+            p._close_velocity_estimate.update(available=False, fallback_reason='nonconsecutive_physics_timestamps')
+        elif reason == 'position_changed': p.q[0] += .001
+        elif reason == 'velocity_changed': p.qd[0] += .001
+        else: p._close_velocity_estimate['joint_velocities'][0] = float('nan')
+        actual, receipt = p._motion_start_velocity(operation='lift', loaded=True, departure_contact=True)
+        np.testing.assert_array_equal(actual, p.qd)
+        assert receipt['estimator_used'] is False and receipt['fallback_reason']
+        json.dumps(receipt, allow_nan=False)
+
+
+def test_failed_lift_plan_records_raw_and_selected_velocity_before_native_failure(tmp_path):
+    p, reply, rate = policy_with_close_response()
+    p.output, p.completed, p.trajectory_dispatch_count = tmp_path, [], 2
+    p.selected_proposal_index = 0
+    p.world = lambda: [{'name': 'observed_source_0'}]
+    p.payload = lambda: {'mass_kg': 3.}
+    def fail_plan(q, goal, rotation, **kwargs):
+        np.testing.assert_allclose(kwargs['start_qd'], rate, atol=2e-13)
+        raise RuntimeError('native failure retained')
+    p.curobo_planner = SimpleNamespace(plan=fail_plan)
+    with pytest.raises(RuntimeError, match='native failure retained'):
+        p.move([.4, .2, .5], np.eye(3), loaded=True, linear=True,
+               departure_contact=True, operation='lift')
+    saved = json.loads((tmp_path/'planning_boundaries.jsonl').read_text())
+    assert saved['operation'] == 'lift' and saved['sequence'] == 2
+    np.testing.assert_array_equal(saved['start_q'], p.q)
+    proof = saved['velocity_boundary']
+    assert proof['source'] == 'vacuum_close_encoder_window'
+    np.testing.assert_array_equal(proof['raw_joint_velocities'], reply['joint_velocities'])
+    np.testing.assert_allclose(proof['selected_joint_velocities'], rate, atol=2e-13)
+    assert p._close_velocity_estimate is None
 
 
 def test_pick_binds_same_observed_box_to_close_encoders_without_a_gate(tmp_path):

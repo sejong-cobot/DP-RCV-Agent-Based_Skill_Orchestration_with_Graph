@@ -36,6 +36,47 @@ H2017_BASES = ((1.75, 1.80, H2017_BASE_Z), (1.75, 5.40, H2017_BASE_Z), (1.75, 9.
 A0912_BASES = ((4.75, 1.30, 0.0), (4.75, 4.45, 0.0), (4.75, 7.60, 0.0), (4.75, 10.75, 0.0))
 
 
+def scene_profile_configuration(profile, *, camera_topology="all", camera_station_indices=None,
+                                home_station_indices=None, source_layout=None, lift100=False):
+    """Select authored actors without changing the H1 commissioning geometry.
+
+    The small scene deliberately keeps the original collision room and light
+    sources. Only H1 is supported: robot/contact IDs remain the existing zero-
+    based indices rather than silently remapping a different station to H1.
+    """
+    if profile not in ("warehouse", "h1-debug"):
+        raise ValueError("Unknown scene profile")
+    minimal = profile == "h1-debug"
+    if minimal:
+        def h1_only(indices):
+            return (indices is not None and len(indices) == 1
+                    and type(indices[0]) is int and indices[0] == 0)
+
+        if camera_topology != "active-pair" or not h1_only(camera_station_indices):
+            raise ValueError("h1-debug requires the H1 active-pair cameras")
+        if home_station_indices is not None and not h1_only(home_station_indices):
+            raise ValueError("h1-debug supports only H1 initial HOME")
+        if source_layout is not None and (type(source_layout.get("station_index")) is not int
+                                          or source_layout["station_index"] != 0):
+            raise ValueError("h1-debug requires an H1 source layout")
+    return {
+        "schema": "warehouse_scene_profile_v1",
+        "profile": profile,
+        "instantiated_station_indices": [0] if minimal else list(range(len(H2017_BASES))),
+        "idle_robot_indices": [] if minimal else list(range(len(A0912_BASES))),
+        "workspace_mark_count": 0 if minimal else 96 * (len(H2017_BASES) + len(A0912_BASES)),
+        "retained_room_collision": True,
+        "room_collision_geometry": "unchanged",
+        "room_visuals": "floor_only" if minimal else "warehouse",
+        "lighting": "unchanged_warehouse",
+        "lift100_visual": (("dimensioned_simulation_proxy" if minimal else "manufacturer_cad")
+                           if lift100 else "not_enabled"),
+        "source_cartons": "unchanged_for_instantiated_stations",
+        "appearance_matches_warehouse": not minimal,
+        "scope": "Simulation scene selection; no H1 carton, pallet, robot or contact-physics simplification",
+    }
+
+
 def configure_h1_pallet_offset(offset_xy_m=(0., 0.)):
     """Set the common H1 pallet translation before importing source geometry."""
     if len(offset_xy_m) != 2 or not all(math.isfinite(v) for v in offset_xy_m):
