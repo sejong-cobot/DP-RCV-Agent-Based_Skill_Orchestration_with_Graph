@@ -1,3 +1,7 @@
+## 선택형 이송 시간 단축
+
+기존 실행은 유지하고 `--motion-timing optimized`로 시간 단축 후보 선택을 활성화할 수 있습니다. 설정과 비교 방법은 [이송 시간 단축 안내](docs/motion-timing.md)를 참고하세요.
+
 <div align="center">
 
 <img src="docs/images/gap-icon.svg" width="64" height="64" alt="GaP graph icon" />

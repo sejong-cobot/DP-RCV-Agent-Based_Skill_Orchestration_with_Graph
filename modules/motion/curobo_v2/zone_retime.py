@@ -70,8 +70,8 @@ def derivative_controls(control, duration):
     return result
 
 
-def _spatial_cells(knots, start, end, subdivisions):
-    c = controls(knots, start, end)
+def _spatial_cells(knots, start, end, subdivisions, native_controls=None):
+    c = controls(knots, start, end) if native_controls is None else np.asarray(native_controls, float)
     cells = []
     for span in range(len(c)-3):
         p = c[span:span+4]
@@ -100,7 +100,7 @@ def _smooth_cell_ticks(ticks, ratio=1.12):
 def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_s,
                  joint_velocity_limits, reaches, fk_batch, goal, acceleration_limit=2.,
                  jerk_limit=10., subdivisions=4, max_samples=50000, max_iterations=16,
-                 clock_mode='fastest_certified'):
+                 clock_mode='fastest_certified', start_clock_speed=None, native_controls=None):
     """Select the fastest of three bounded, independently checked timing candidates.
 
     Uniform timing avoids introducing clock jerk on short native moves. A
@@ -117,7 +117,7 @@ def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_
                      joint_velocity_limits=joint_velocity_limits, reaches=reaches,
                      fk_batch=fk_batch, goal=goal, acceleration_limit=acceleration_limit,
                      jerk_limit=jerk_limit, subdivisions=subdivisions,
-                     max_samples=max_samples, max_iterations=max_iterations)
+                     max_samples=max_samples, max_iterations=max_iterations, start_clock_speed=start_clock_speed, native_controls=native_controls)
     if clock_mode != 'fastest_certified':
         return _retime_zones_candidate(**arguments, clock_mode=clock_mode)
     comparison=[]
@@ -146,7 +146,7 @@ def retime_zones(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_
 def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, speed_limit_m_s,
                  joint_velocity_limits, reaches, fk_batch, goal, acceleration_limit=2.,
                  jerk_limit=10., subdivisions=4, max_samples=50000, max_iterations=16,
-                 clock_mode='uniform_zone_aware'):
+                 clock_mode='uniform_zone_aware', start_clock_speed=None, native_controls=None):
     """Return q/qd/qdd/jerk, continuous certificate, controls, and timing evidence.
 
     fk_batch(q) returns poses[N,4,4], translational Jacobians[N,3,6]. ``reaches``
@@ -175,7 +175,7 @@ def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, spe
     if (not np.isfinite(np.r_[ends, speeds]).all() or np.any(np.diff(np.r_[0, ends]) <= 0)
             or abs(ends[-1]-1) > 1e-12 or np.any(speeds <= 0)):
         raise ValueError('Zones must increase strictly to fraction one with positive speeds')
-    spatial = _spatial_cells(knots, start_q, end_q, subdivisions)
+    spatial = _spatial_cells(knots, start_q, end_q, subdivisions, native_controls)
     # Convex de Casteljau/composition arithmetic has <1024 sequential rounding
     # operations per coefficient (including subdivision and evaluation). All
     # weights are nonnegative and sum to one. Four gamma_1024 envelopes cover
@@ -234,6 +234,7 @@ def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, spe
         duration = ticks*DT
         means = span_width/duration
         boundary_speeds = np.r_[means[0], np.minimum(means[:-1], means[1:]), means[-1]]
+        if start_clock_speed is not None: boundary_speeds[0] = float(start_clock_speed)
         composite, clocks, derivatives, bounds, tcp_bounds, scales = [], [], [], [], [], []
         numerical_velocity = []
         for i, cubic in enumerate(spatial):
@@ -297,7 +298,7 @@ def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, spe
     b = np.asarray(bounds)
     certificate = {
         'method': 'native_cubic_monotone_quintic_clock_bernstein_hulls_v1',
-        'boundary_mode': 'native_rest_start_implicit_rest_goal',
+        'boundary_mode': 'preserved_native_start_velocity_implicit_rest_goal' if start_clock_speed is not None else 'native_rest_start_implicit_rest_goal',
         'velocity_bound_rad_s': b[:, 0].max(axis=0).tolist(),
         'acceleration_bound_rad_s2': b[:, 1].max(axis=0).tolist(),
         'jerk_bound_rad_s3': b[:, 2].max(axis=0).tolist(),
@@ -306,7 +307,7 @@ def _retime_zones_candidate(*, knots, start_q, end_q, native_knot_dt, zones, spe
         'joint_position_lower_bound_rad': (np.min(composite, axis=(0, 1))-numerical_position).tolist(),
         'joint_position_upper_bound_rad': (np.max(composite, axis=(0, 1))+numerical_position).tolist(),
         'native_knots_sha256': array_sha(knots),
-        'native_controls_sha256': array_sha(controls(knots, start_q, end_q)),
+        'native_controls_sha256': array_sha(controls(knots, start_q, end_q) if native_controls is None else native_controls),
         'composite_controls_sha256': array_sha(np.asarray(composite)),
         'continuous_tcp_speed_bounds_m_s': tcp_bounds,
         'cell_zone_speed_limits_m_s': cell_speeds.tolist(),

@@ -39,6 +39,7 @@ class NativePostOptimizationTimingReserve:
         self.begin(loaded=False)
 
     def begin(self, *, loaded):
+        self.factor = getattr(self, "requested_factor", LOADED_POST_OPTIMIZATION_TIME_FACTOR)
         self.loaded = bool(loaded)
         self.optimization_completed = False
         self.post_optimization_dt_calls = 0
@@ -52,14 +53,14 @@ class NativePostOptimizationTimingReserve:
         dt = self.native_compute_dt(*args, **kwargs)
         if self.loaded and self.optimization_completed:
             self.post_optimization_dt_calls += 1
-            return (dt*LOADED_POST_OPTIMIZATION_TIME_FACTOR).clamp(
+            return (dt*self.factor).clamp(
                 min=self.solver.config.minimum_trajectory_dt,
                 max=self.solver.config.maximum_trajectory_dt)
         return dt
 
     def receipt(self):
         return {'policy': 'fixed_loaded_post_optimization_time_reserve',
-                'requested_factor': LOADED_POST_OPTIMIZATION_TIME_FACTOR if self.loaded else 1.,
+                'requested_factor': self.factor if self.loaded else 1.,
                 'clamp_policy': 'unchanged_native_trajectory_dt_bounds',
                 'initial_seed_dt_unchanged': True,
                 'post_optimization_dt_calls': self.post_optimization_dt_calls}
@@ -357,6 +358,39 @@ class LeanNativePlanner:
                 for name, field in zip(FIELDS, ('position','velocity','acceleration','jerk'), strict=True)}
 
     def plan(self, request):
+        from .timing_options import timing_options, scaled_request
+        mode, factor = timing_options()
+        if mode == 'legacy':
+            return self._plan_once(request)
+        request = scaled_request(request, factor)
+        attempts = []
+        previous = getattr(self.native_timing, 'requested_factor', None)
+        try:
+            for reserve in ([1., 1.2, 1.5, 2.] if request['payload'] is not None else [1.]):
+                self.native_timing.requested_factor = reserve
+                for retry in range(3):
+                    began = time.perf_counter()
+                    try:
+                        result = self._plan_once(request, optimized=True)
+                        attempts.append(dict(reserve=reserve, retry=retry, status='passed', wall_s=time.perf_counter()-began))
+                        result['evidence']['timing_attempts'] = attempts
+                        result['evidence']['speed_factor'] = factor
+                        (self.output/(result['plan_id']+'.json')).write_text(json.dumps(result, indent=2))
+                        return result
+                    except (RuntimeError, ValueError) as error:
+                        # This planner emits no robot commands. Retrying is pre-dispatch only.
+                        attempts.append(dict(reserve=reserve, retry=retry, status='rejected', error=str(error), wall_s=time.perf_counter()-began))
+                        (self.output/'timing_attempts.json').write_text(json.dumps(attempts, indent=2))
+                        if 'scene_collision' not in str(error):
+                            break
+            raise RuntimeError('No validated timing candidate: '+json.dumps(attempts))
+        finally:
+            if previous is None:
+                del self.native_timing.requested_factor
+            else:
+                self.native_timing.requested_factor = previous
+
+    def _plan_once(self, request, optimized=False):
         from scipy.spatial.transform import Rotation
         from spline_motion import _fk_jacobian_batch
         from .client import linear_axis_spec
@@ -433,12 +467,20 @@ class LeanNativePlanner:
         poses, jacobian, _ = _fk_jacobian_batch(self.kin, data['positions'])
         tcp_speed = np.linalg.norm(np.einsum('nij,nj->ni',jacobian,data['velocities']),axis=1)
         fraction = np.clip((poses[:,:3,3]-first[:3,3])@direction/max(float(direction@direction),1e-20),0,1)
-        scale = command_time_scale(data, tcp_speed=tcp_speed, fraction=fraction,
-            speed_limit=request['speed_limit_m_s'], zones=request['speed_zones'],
-            joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'])
-        if scale > 1.:
-            steps = int(np.ceil(steps*scale))
-            data = self._sample(raw, current, self.state(end), steps)
+        retime_receipt = None
+        if optimized:
+            from .direct_timing import select_timing
+            selected = select_timing(self, request, raw, start, end, native_dt, steps, data)
+            data, retime_receipt = selected['data'], selected['receipt']
+            scale = 1.
+            (self.output/(plan_id+'.retime.json')).write_text(json.dumps(retime_receipt, indent=2))
+        else:
+            scale = command_time_scale(data, tcp_speed=tcp_speed, fraction=fraction,
+                speed_limit=request['speed_limit_m_s'], zones=request['speed_zones'],
+                joint_velocity_limits=self.kin.velocity*request['joint_velocity_fraction'])
+            if scale > 1.:
+                steps = int(np.ceil(steps*scale))
+                data = self._sample(raw, current, self.state(end), steps)
         data = _executable_arrays(data)
         path = self.output/(plan_id+'.npz')
         np.savez(path, **data)
@@ -476,16 +518,18 @@ class LeanNativePlanner:
             'native_rotation_cost_scalar_scope': 'Trajectory optimizer terminal and nonterminal cost; IK and convergence weights unchanged.',
             'native_loaded_linear_orientation_axis_factors': ([1., 1., 1.]
                 if axis is not None and request['payload'] is not None else None),
-            'control_sampling_backend': 'native_CUDA_uniform_cubic',
+            'control_sampling_backend': ('CPU_exact_native_curve_local_clock' if retime_receipt and retime_receipt['selected'] != 'native_direct' else 'native_CUDA_uniform_cubic'),
             'orientation_path_weight': request.get('orientation_path_weight'),
             'orientation_path_weight_semantics': 'Legacy request applies native quaternion axis factors before angle calculation; not a scalar cost multiplier.',
             'orientation_path_policy': ('full_orientation_guidance' if request.get('orientation_path_weight') is not None else
                 'linear_motion' if request['linear'] else
                 'roll_pitch_guidance_yaw_free'),
-            'nominal_clock_scale': scale, 'speed_zone_policy': 'sampled_spatial_zones_uniform_clock_generation',
+            'nominal_clock_scale': scale, 'timing_mode': 'optimized' if optimized else 'legacy',
+            'timing_selection': retime_receipt,
+            'speed_zone_policy': 'selected_native_or_local_clock' if optimized else 'sampled_spatial_zones_uniform_clock_generation',
             'start_velocity_policy': 'Measured qd supplied to native optimization and resampled boundary; no settle or continuity approval.',
             'geometry_scope': 'Native inherited robot/tool search geometry; fixed-base omitted, payload interior spheres plus exact box/world native rollout geometry, no external approval.',
-            'scope': 'One native planning call followed by nominal native command generation. No independent pose, collision, derivative, gravity, hash or task approval.'}
+            'scope': ('Native geometry with sampled kinematic/torque timing checks; no hardware or independent collision certification.' if optimized else 'One native planning call followed by nominal native command generation. No independent pose, collision, derivative, gravity, hash or task approval.')}
         response = {'status': 'success', 'plan_id': plan_id, 'plan_file': str(path),
             'start_position': first[:3,3].tolist(), 'motion_timing': {
                 'effective_speed_limit_m_s': request['speed_limit_m_s'],
