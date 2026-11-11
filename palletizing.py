@@ -37,6 +37,8 @@ def main():
     sub.add_parser('check-policy', help='CPU regression tests for the graph, target packing and native adapter')
     run = sub.add_parser('run-in-simulator', aliases=['run'], help='Execute the built graph in a fresh Isaac Sim run')
     run.add_argument('--boxes', type=int, default=24)
+    run.add_argument('--motion-timing', choices=('legacy','optimized'), default='legacy')
+    run.add_argument('--motion-speed-factor', type=float, default=10., help='Optimized mode only; TCP capped at 1 m/s, configured joint velocity at 100%')
     run.add_argument('--name', default=None)
     run.add_argument('--profile', type=Path)
     run.add_argument('--graph', type=Path, help='Built graph directory; default .local/graph for run-in-simulator')
@@ -104,6 +106,11 @@ def main():
                               'missing_bindings': result.get('missing_bindings', []), 'failures': failures}, indent=2))
             return 0 if result['passed'] else 1
         if args.action in ('run', 'run-in-simulator'):
+            import math
+            if not math.isfinite(args.motion_speed_factor) or args.motion_speed_factor < 1:
+                raise ValueError('motion-speed-factor must be finite and >= 1')
+            os.environ['GAP_MOTION_TIMING'] = args.motion_timing
+            os.environ['GAP_MOTION_SPEED_FACTOR'] = str(args.motion_speed_factor)
             name = args.name or datetime.now().strftime('organized24_%Y%m%d_%H%M%S')
             graph = args.graph or (ROOT / '.local/graph' if args.action == 'run-in-simulator' else None)
             if args.dry_run:
