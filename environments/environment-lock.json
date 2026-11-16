@@ -94,6 +94,22 @@
       }
     },
     {
+      "name": "wapr",
+      "role": "runtime",
+      "lock_file": "wapr/lock.json",
+      "lock_sha256": "b99c2d15056869048fc81e52074b4757f0caab6f89b5ef19530272d80b92adbd",
+      "own_distribution_count": 5,
+      "selected_visible_distributions": {
+        "isaacsim": "6.0.1.0",
+        "numpy": "2.5.3",
+        "pip": "26.2.1",
+        "scikit-learn": "1.8.0",
+        "torch": "2.11.0+cu128",
+        "torchvision": "0.26.0+cu128",
+        "triton": "3.6.0"
+      }
+    },
+    {
       "name": "graspgen",
       "role": "runtime",
       "lock_file": "graspgen/lock.json",

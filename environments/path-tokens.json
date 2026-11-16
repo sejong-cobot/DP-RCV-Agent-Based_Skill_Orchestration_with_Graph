@@ -15,6 +15,24 @@
       "description": "Inherited perception package layer; not a separate task process.",
       "required_by_source": false
     },
+    "WAPR_PYTHON": {
+      "kind": "executable",
+      "default": "${ENV_ROOT}/wapr/bin/python",
+      "description": "Dedicated WAPR interpreter; inherits generic perception/Isaac layers and never FoundationPose.",
+      "required_by_source": false
+    },
+    "WAPR_REPOSITORY": {
+      "kind": "git_repository",
+      "default": "${DATA_ROOT}/vendor/WAPR",
+      "description": "Pinned LGPL-2.1-only WAPR source checkout.",
+      "required_by_source": false
+    },
+    "WAPR_CACHE_DIR": {
+      "kind": "writable_cache",
+      "default": "${DATA_ROOT}/wapr",
+      "description": "WAPR resource root; official checkpoints are stored beneath cache/weights.",
+      "required_by_source": false
+    },
     "ISAACLAB_REPOSITORY": {
       "kind": "git_repository",
       "default": "${DATA_ROOT}/vendor/IsaacLab",

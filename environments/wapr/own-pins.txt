@@ -1,0 +1,5 @@
+cmake==4.4.3
+kornia==0.8.3
+kornia_rs==0.2.0
+ninja==1.13.2
+pybind11==3.1.0

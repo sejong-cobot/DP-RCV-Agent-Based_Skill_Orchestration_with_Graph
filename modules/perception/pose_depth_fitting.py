@@ -16,7 +16,7 @@ from pose_depth_refinement import boundary_facing_from_mask
 def fit_top_points(points, boundary, initial_top_pose, dimensions, *, boundary_facing=None):
     """Fit the available observed top/edge residuals once, without quality gates."""
     initial = np.asarray(initial_top_pose, dtype=float)
-    evidence = dict(method='FoundationPose-initialized point-to-plane and four-edge fitting',
+    evidence = dict(method='learned-pose-initialized point-to-plane and four-edge fitting',
                     implementation='source_rgbd_fitting_v1', held_observation=False,
                     validation_performed=False, accepted=None, quality_metrics_diagnostic_only=True,
                     synthesized_points=0, optimizer_calls=0, fit_applied=False,

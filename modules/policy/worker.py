@@ -24,7 +24,7 @@ from destination_candidates import (
     choose_preflight_candidate,
     refresh_observation_exclusions,
 )
-from foundation_pose import PoseAcceptanceError
+from pose_reference import PoseAcceptanceError
 from gap_core.tools import ToolRegistry
 from observation_archive import savez_observation
 from observation_views import certify_cuboid_frustum
@@ -312,8 +312,8 @@ class WarehousePolicy:
         self.grasp_backend = self.recipe.get("grasp_backend", "graspgen")
         if self.grasp_backend not in {"graspgen", "top_center"}:
             raise ValueError("Unknown suction grasp backend")
-        if self.grasp_backend == "graspgen" and self.perception.pose_backend != "foundationpose":
-            raise ValueError("GraspGen integration requires accepted FoundationPose poses")
+        if self.grasp_backend == "graspgen" and self.perception.pose_backend not in {"foundationpose", "wapr"}:
+            raise ValueError("GraspGen integration requires an accepted learned metric pose")
         self.cached, self.events, self.completed = {}, [], []
         self.capture_rejections = []
         self.payload_alignment_events = []
@@ -3233,7 +3233,11 @@ def main():
                         help="Declared task inventory count only; no source layout is supplied")
     parser.add_argument("--recipe", type=Path)
     parser.add_argument("--base-height", type=float, default=0.85)
-    parser.add_argument("--pose-backend", choices=("foundationpose", "geometry"))
+    parser.add_argument("--pose-backend", choices=("foundationpose", "wapr", "geometry"))
+    parser.add_argument("--wapr-initialization", choices=("native", "upright_surface_center"),
+                        help="WAPR translation initialization; known-upright is explicit opt-in")
+    parser.add_argument("--wapr-renderer", choices=("ogl",), default=None,
+                        help="WAPR renderer (license-oriented backend supports upstream OGL only)")
     parser.add_argument("--grasp-backend", choices=("graspgen", "top_center"))
     parser.add_argument("--graspgen-num-grasps", type=int, default=4096)
     parser.add_argument("--graspgen-model-profile", choices=("legacy_single_cup", "finetuned_six_cup_v1"),
@@ -3278,6 +3282,10 @@ def main():
         recipe["expected_count"] = args.expected_count
     if args.pose_backend:
         recipe["pose_backend"] = args.pose_backend
+    if args.wapr_initialization:
+        recipe["wapr_initialization"] = args.wapr_initialization
+    if args.wapr_renderer:
+        recipe["wapr_renderer"] = args.wapr_renderer
     if args.grasp_backend:
         recipe["grasp_backend"] = args.grasp_backend
     recipe["graspgen_num_grasps"] = args.graspgen_num_grasps
@@ -3416,15 +3424,19 @@ def main():
                 graspgen_events=(policy.grasp_estimator.events if policy.grasp_estimator else []),
                 pose_provenance=(policy.perception.pose_estimator.provenance
                                  if policy.perception.pose_estimator else None),
+                pose_inferences=(len(policy.perception.pose_estimator.events)
+                                 if policy.perception.pose_estimator else 0),
                 foundationpose_inferences=(len(policy.perception.pose_estimator.events)
-                                          if policy.perception.pose_estimator else 0),
+                    if policy.perception.pose_backend == "foundationpose"
+                    and policy.perception.pose_estimator else 0),
                 observation_fields=sorted(policy.cached),
                 camera_fields=sorted(next(iter(policy.cached.get("cameras", {}).values()), {})),
                 runtime_module_origins={
                     name: str(Path(module.__file__).resolve())
                     for name, module in sys.modules.items()
                     if getattr(module, "__file__", None)
-                    and (name in ("__main__", "source_priority", "perception", "foundation_pose", "suction_grasp")
+                    and (name in ("__main__", "source_priority", "perception", "foundation_pose",
+                                  "wapr_pose", "pose_reference", "suction_grasp")
                          or name == "gap" or name.startswith(("gap.", "gap_core", "gap_skills", "robot_skills")))
                 },
                 simulator_modules_loaded=[

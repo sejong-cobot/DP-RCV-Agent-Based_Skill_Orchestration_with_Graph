@@ -1,4 +1,4 @@
-"""GraspGen proposals joined to FoundationPose and observed six-cup geometry.
+"""GraspGen proposals joined to a learned metric pose and observed geometry.
 
 Only measured RGB-D points enter the learned model. The explicit model profile
 chooses the released single-cup or selected trained six-cup pair; learned scores
@@ -15,8 +15,8 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
-from foundation_pose import rigid_pose
 from observation_archive import savez_observation
+from pose_reference import rigid_pose
 
 DATA = Path('@@DATA_ROOT@@')
 PYTHON = DATA / 'envs/graspgen/bin/python'
@@ -38,11 +38,12 @@ class NoFeasibleGraspError(RuntimeError):
 
 
 def prepare_model_points(frame, obj):
-    """Backproject a measured mask, then express its points in FP model axes."""
+    """Backproject a measured mask, then express its points in learned model axes."""
     if set(frame) != {'rgb', 'depth', 'intrinsics', 'camera_to_base'}:
         raise ValueError('GraspGen accepts only RGB-D and camera calibration')
-    if not str(obj.get('pose_backend', '')).startswith('foundationpose'):
-        raise ValueError('Accepted FoundationPose object pose required for GraspGen')
+    pose_backend = str(obj.get('pose_backend', '')).split('+', 1)[0]
+    if pose_backend not in {'foundationpose', 'wapr'}:
+        raise ValueError('Accepted FoundationPose or WAPR object pose required for GraspGen')
     camera_to_base = rigid_pose(frame['camera_to_base'])
     object_to_base = rigid_pose(obj['object_pose'])
     top_to_base = rigid_pose(obj['pose'])
@@ -65,7 +66,7 @@ def prepare_model_points(frame, obj):
     reconstructed = model_points @ object_to_base[:3, :3].T + object_to_base[:3, 3]
     error = float(np.max(np.linalg.norm(reconstructed - base_points, axis=1)))
     if not np.isfinite(model_points).all() or error > 1e-8:
-        raise ValueError('FoundationPose point-cloud transform did not round-trip')
+        raise ValueError('Learned-pose point-cloud transform did not round-trip')
     # Deterministic cap retains measured samples, without CAD or hidden surfaces.
     if len(model_points) > 24000:
         indices = np.random.default_rng(0).choice(len(model_points), 24000, replace=False)

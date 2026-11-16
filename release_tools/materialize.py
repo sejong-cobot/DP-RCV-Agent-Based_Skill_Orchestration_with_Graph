@@ -31,7 +31,10 @@ def relative_path(value, label):
     return Path(*path.parts)
 
 
-def materialize(repository, target, bindings, *, runtime_links=(), strict_source=False):
+def materialize(repository, target, bindings, *, runtime_links=(), strict_source=False,
+                pose_backend='foundationpose'):
+    if pose_backend not in ('foundationpose', 'wapr'):
+        raise ValueError('Pose backend must be foundationpose or wapr')
     repository, target = Path(repository).resolve(), Path(target).absolute()
     if target.exists() or target.is_symlink():
         raise FileExistsError(f'Runtime snapshots are immutable: {target}')
@@ -54,7 +57,8 @@ def materialize(repository, target, bindings, *, runtime_links=(), strict_source
     if strict_source and modified:
         raise ValueError('Source differs from release lock: ' + ', '.join(modified))
     resources = [row for row in manifest.get('external_resources', [])
-                 if row.get('placement', 'runtime') == 'runtime']
+                 if row.get('placement', 'runtime') == 'runtime'
+                 and pose_backend in row.get('pose_backends', ('foundationpose', 'wapr'))]
     resources += list(runtime_links)
     links = []
     for row in resources:
@@ -71,7 +75,7 @@ def materialize(repository, target, bindings, *, runtime_links=(), strict_source
         # switch the interpreter to its base environment.
         links.append((destination, source))
     target.parent.mkdir(parents=True, exist_ok=True)
-    receipt = {'schema_version': 1, 'runtime': str(target),
+    receipt = {'schema_version': 1, 'runtime': str(target), 'pose_backend': pose_backend,
                'files_written': len(prepared), 'links_created': len(links),
                'modified_source_files': modified,
                'source_manifest_sha256': digest((repository / 'manifests/source-map.json').read_bytes()),

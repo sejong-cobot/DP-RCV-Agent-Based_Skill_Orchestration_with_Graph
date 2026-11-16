@@ -12,7 +12,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from foundation_pose import DEFAULT_MODEL, FoundationPoseEstimator
 from perception import Perception, in_zone
 from perception_evidence import PerceptionEvidence, array_hash
 from sam3_service import Sam3Service
@@ -69,8 +68,17 @@ class UncheckedPerception:
 
     def _ensure_pose(self):
         if self.pose_estimator is None:
-            self.pose_estimator = FoundationPoseEstimator(self.output/'foundationpose',
-                self.recipe.get('pose_model_manifest') or DEFAULT_MODEL, validation_mode='none')
+            backend = self.recipe.get('pose_backend', 'foundationpose')
+            if backend == 'foundationpose':
+                from foundation_pose import DEFAULT_MODEL, FoundationPoseEstimator
+                self.pose_estimator = FoundationPoseEstimator(self.output/'foundationpose',
+                    self.recipe.get('pose_model_manifest') or DEFAULT_MODEL, validation_mode='none')
+            elif backend == 'wapr':
+                from wapr_pose import WAPRPoseEstimator
+                self.pose_estimator = WAPRPoseEstimator.from_recipe(
+                    self.output/'wapr', self.recipe, validation_mode='none')
+            else:
+                raise ValueError(f'Unchecked perception does not support pose backend {backend!r}')
         return self.pose_estimator
 
     def _ensure_grasp(self):
@@ -84,8 +92,10 @@ class UncheckedPerception:
 
     def prewarm_models(self):
         with self.inference_lock:
+            backend = self.recipe.get('pose_backend', 'foundationpose')
             return dict(semantic_backend='sam3', validation_mode='none',
-                        sam3=self._ensure_sam3().prewarm(), foundationpose=self._ensure_pose().prewarm(),
+                        pose_backend=backend, sam3=self._ensure_sam3().prewarm(),
+                        **{backend: self._ensure_pose().prewarm()},
                         graspgen=self._ensure_grasp().prewarm())
 
     def call(self, name, fn, **kwargs):
@@ -182,7 +192,8 @@ class UncheckedPerception:
             context = self._context_for('selected')
             frame, selected = context['frame'], context['selected']
             with self.evidence.capture(frame, context['label'], context['timestamp']):
-                pose = self.call('foundationpose.register_unchecked', self._ensure_pose().register_unchecked,
+                backend = self.recipe.get('pose_backend', 'foundationpose')
+                pose = self.call(backend+'.register_unchecked', self._ensure_pose().register_unchecked,
                     frame=frame, mask=selected['mask'], dimensions_xy=selected['size'][:2],
                     label=context['label'])
                 selected.update(pose)
@@ -191,7 +202,9 @@ class UncheckedPerception:
             context.update(phase='posed', pose=pose)
             return dumpable(dict(selected_proposal_index=context['selected_proposal_index'],
                 model_id=selected['model_id'], object_pose_base=pose['pose'],
-                foundationpose_event=pose['foundationpose_event'],
+                pose_backend=pose.get('pose_backend', backend), pose_backend_selector=backend,
+                pose_event=pose.get(backend+'_event'),
+                **({backend+'_event': pose[backend+'_event']} if backend+'_event' in pose else {}),
                 timestamp_s=context['timestamp'], validation_performed=False))
 
     def estimate_grasp(self):
@@ -201,6 +214,7 @@ class UncheckedPerception:
             frame, label, timestamp = context['frame'], context['label'], context['timestamp']
             selected, proposals = context['selected'], context['proposals']
             semantic, pose = context['semantic'], context['pose']
+            backend = self.recipe.get('pose_backend', 'foundationpose')
             with self.evidence.capture(frame, label, timestamp):
                 grasp = self.call('graspgen.suction_pose_unchecked', self._ensure_grasp().estimate_unchecked,
                                  frame=frame, obj=selected, label=label, timestamp_s=timestamp)
@@ -210,7 +224,10 @@ class UncheckedPerception:
                               cup_mask=grasp['cup_mask'], score=grasp['score'], validation_performed=False,
                               validation_mode='none', selection_policy='fixed_top_nearest', timestamp_s=timestamp,
                               evidence=dict(sam3_inference_index=semantic['receipt']['inference_index'],
-                                            foundationpose_event=pose['foundationpose_event'],
+                                            pose_backend=pose.get('pose_backend'),
+                                            pose_event=pose.get(backend+'_event'),
+                                            **({backend+'_event': pose[backend+'_event']}
+                                               if backend+'_event' in pose else {}),
                                             graspgen_event=grasp['event_index']))
                 self.evidence.result('perception.selection_unchecked', result)
             summary = dict(label=label, timestamp_s=timestamp, validation_performed=False,
@@ -233,7 +250,9 @@ class UncheckedPerception:
             return self.estimate_grasp()
 
     def close(self):
-        for service in (self.sam3_service, self.grasp_estimator):
+        for service in (self.sam3_service, self.pose_estimator, self.grasp_estimator):
             if service is not None:
-                service.close()
+                close = getattr(service, 'close', None)
+                if close is not None:
+                    close()
         self.evidence.close()

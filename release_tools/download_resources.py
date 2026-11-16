@@ -56,11 +56,13 @@ def _local_source(entry, repository):
     return source
 
 
-def _entries(lock, bindings, only, repository):
+def _entries(lock, bindings, only, repository, pose_backend):
     if lock.get('schema_version') != 1:
         raise ValueError('Unsupported downloads lock schema')
     if only not in {'all', 'models', 'assets'}:
         raise ValueError('Resource group must be all, models or assets')
+    if pose_backend not in {'foundationpose', 'wapr'}:
+        raise ValueError('Pose backend must be foundationpose or wapr')
     entries = []
     for repo in lock.get('repositories', []):
         if (repo.get('repo_type') not in {'model', 'dataset'}
@@ -71,7 +73,8 @@ def _entries(lock, bindings, only, repository):
         for item in repo['files']:
             entry = {**item, 'provider': 'huggingface',
                      'repo_id': repo['repo_id'], 'repo_type': repo['repo_type'],
-                     'revision': repo['revision'], 'group': item.get('group', repo.get('group'))}
+                     'revision': repo['revision'], 'group': item.get('group', repo.get('group')),
+                     'pose_backends': item.get('pose_backends', repo.get('pose_backends'))}
             _relative(entry.get('path'))
             entries.append(entry)
     for item in lock.get('direct_files', []):
@@ -95,6 +98,13 @@ def _entries(lock, bindings, only, repository):
 
     selected, destinations = [], set()
     for entry in entries:
+        backends = entry.get('pose_backends')
+        if backends is not None:
+            if (not isinstance(backends, list) or not backends
+                    or any(value not in {'foundationpose', 'wapr'} for value in backends)):
+                raise ValueError('Download pose_backends must select foundationpose and/or wapr')
+            if pose_backend not in backends:
+                continue
         if entry.get('group') not in {'models', 'assets'}:
             raise ValueError('Every download needs a models/assets group')
         if (not isinstance(entry.get('binding'), str) or not entry['binding']
@@ -161,7 +171,8 @@ def _fetch(entry, destination, bindings, repository):
             shutil.copyfileobj(source, output, length=1024 * 1024)
 
 
-def download_resources(repository, bindings, *, only='all', verify_only=False, fetch=None):
+def download_resources(repository, bindings, *, only='all', verify_only=False, fetch=None,
+                       pose_backend='foundationpose'):
     """Verify or acquire the selected lock entries; ``fetch`` is an offline test seam.
 
     Fetch receives a validated descriptor and a temporary Path to populate.
@@ -170,7 +181,7 @@ def download_resources(repository, bindings, *, only='all', verify_only=False, f
     """
     repository = Path(repository)
     lock = json.loads((repository / 'environments/downloads.lock.json').read_text())
-    selected = _entries(lock, bindings, only, repository)
+    selected = _entries(lock, bindings, only, repository, pose_backend)
     existing = set()
     # Refuse changed originals before downloading any other missing resource.
     for entry, target in selected:
@@ -211,7 +222,7 @@ def download_resources(repository, bindings, *, only='all', verify_only=False, f
             row['status'] = 'installed' if entry['provider'] == 'local' else 'downloaded'
         files.append(row)
     return {'schema_version': 1, 'ok': all(row['status'] != 'missing' for row in files),
-            'only': only, 'verify_only': verify_only, 'files': files}
+            'only': only, 'verify_only': verify_only, 'pose_backend': pose_backend, 'files': files}
 
 
 def main(argv=None):
@@ -221,12 +232,15 @@ def main(argv=None):
     parser.add_argument('--only', choices=['models', 'assets', 'all'], default='all')
     parser.add_argument('--verify-only', action='store_true',
                         help='Check existing files without network or filesystem writes')
+    parser.add_argument('--pose-backend', choices=('foundationpose', 'wapr'), default='foundationpose',
+                        help='Select backend-specific model resources (default: foundationpose)')
     args = parser.parse_args(argv)
     try:
         bindings = json.loads(args.bindings.read_text())
         bindings = bindings.get('bindings', bindings)
         result = download_resources(Path(__file__).resolve().parents[1], bindings,
-                                    only=args.only, verify_only=args.verify_only)
+                                    only=args.only, verify_only=args.verify_only,
+                                    pose_backend=args.pose_backend)
     except (OSError, ValueError, RuntimeError) as error:
         print(f'Resource acquisition failed: {error}', file=sys.stderr)
         return 1

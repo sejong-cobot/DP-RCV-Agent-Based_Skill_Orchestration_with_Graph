@@ -2,6 +2,44 @@
   "schema_version": 1,
   "repositories": [
     {
+      "repo_id": "SEU-WYL/WAPR",
+      "repo_type": "model",
+      "revision": "676c54f11a8d4ae2946789c02e3f81eefb16fd0d",
+      "group": "models",
+      "pose_backends": ["wapr"],
+      "license_directory": "third_party/wapr",
+      "files": [
+        {
+          "binding": "WAPR_CACHE_DIR",
+          "relative_path": "cache/weights/wapr_w_mask.pth",
+          "sha256": "2c78d11924059cdc5c8f380ba9105d72628c50e3d34269bb86c9c0c072f0ceba",
+          "bytes": 87201655,
+          "path": "wapr_w_mask.pth"
+        },
+        {
+          "binding": "WAPR_CACHE_DIR",
+          "relative_path": "cache/weights/wapr_wo_mask.pth",
+          "sha256": "bf4994ce85f00fec5987059b6bf86b86601ee1dd34d0374bf906b747debe05a0",
+          "bytes": 87189289,
+          "path": "wapr_wo_mask.pth"
+        },
+        {
+          "binding": "WAPR_CACHE_DIR",
+          "relative_path": "cache/weights/sapr.pth",
+          "sha256": "40d35718e2281c17ec5fa57e7ef85c1832e14632099f9e534b77a37c65aba7c3",
+          "bytes": 87187865,
+          "path": "sapr.pth"
+        },
+        {
+          "binding": "WAPR_CACHE_DIR",
+          "relative_path": "cache/weights/wbps.pth",
+          "sha256": "fdba0553b538881c720c48426fa3783ccc765c266ed810790c77ce5861d1d6ad",
+          "bytes": 87179545,
+          "path": "wbps.pth"
+        }
+      ]
+    },
+    {
       "repo_id": "facebook/sam3",
       "repo_type": "model",
       "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
@@ -96,7 +134,8 @@
       "sha256": "81924d384bf5c26c646ee4783104982ae3d1e049c181c36641b6a7aeae494c26",
       "bytes": 190229389,
       "gdrive_id": "1Zdjnkn4EHOI5_k08apofwRgTjWpai4E4",
-      "group": "models"
+      "group": "models",
+      "pose_backends": ["foundationpose"]
     },
     {
       "binding": "FOUNDATIONPOSE_MODEL_ROOT",
@@ -104,7 +143,8 @@
       "sha256": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f",
       "bytes": 778,
       "gdrive_id": "1kQkQG-q_VvLRozv30hyeLB7P_jiEEqiE",
-      "group": "models"
+      "group": "models",
+      "pose_backends": ["foundationpose"]
     },
     {
       "binding": "FOUNDATIONPOSE_MODEL_ROOT",
@@ -112,7 +152,8 @@
       "sha256": "774700586ddc435d408fc01c9809c43e151232936369dfbea0f0f964ba471d60",
       "bytes": 68220109,
       "gdrive_id": "1E9FPB5WFIBMLrOJqZLpoVOK4Mjzrrxhv",
-      "group": "models"
+      "group": "models",
+      "pose_backends": ["foundationpose"]
     },
     {
       "binding": "FOUNDATIONPOSE_MODEL_ROOT",
@@ -120,7 +161,8 @@
       "sha256": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686",
       "bytes": 708,
       "gdrive_id": "1477-st1s1TxXN6oqfM5ZnsQwd8BCzVg1",
-      "group": "models"
+      "group": "models",
+      "pose_backends": ["foundationpose"]
     }
   ],
   "local_files": [

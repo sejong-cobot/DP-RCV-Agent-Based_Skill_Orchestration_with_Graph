@@ -294,6 +294,27 @@ class DownloadResourceTests(unittest.TestCase):
             self.assertFalse((root / 'training').exists())
             self.assertEqual(len(result['files']), 1)
 
+    def test_wapr_backend_download_excludes_foundationpose_resources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repository, bindings, lock, payload = self.fixture(root)
+            lock['repositories'][0]['pose_backends'] = ['foundationpose']
+            lock['direct_files'] = [{
+                'url': 'https://huggingface.co/SEU-WYL/WAPR/resolve/revision/wapr_w_mask.pth',
+                'binding': 'WAPR_CACHE_DIR', 'relative_path': 'cache/weights/wapr_w_mask.pth',
+                'group': 'models', 'pose_backends': ['wapr'], 'bytes': len(payload),
+                'sha256': hashlib.sha256(payload).hexdigest()}]
+            bindings['WAPR_CACHE_DIR'] = str(root / 'wapr')
+            self.write_lock(repository, lock)
+            seen = []
+            result = self.run_download(repository, bindings, pose_backend='wapr',
+                                       fetch=lambda entry, path: (seen.append(entry), path.write_bytes(payload))[1])
+            self.assertTrue(result['ok'])
+            self.assertEqual(result['pose_backend'], 'wapr')
+            self.assertEqual(len(seen), 1)
+            self.assertEqual(seen[0]['binding'], 'WAPR_CACHE_DIR')
+            self.assertFalse((root / 'training').exists())
+
     def test_unpinned_repository_or_ambiguous_destination_is_rejected(self):
         for invalid in ('revision', 'duplicate'):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as temp:

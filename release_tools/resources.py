@@ -15,8 +15,7 @@ import tempfile
 
 # These children are composed at runtime from DATA_ROOT, so substituting a
 # more-specific token elsewhere in the source cannot relocate them.
-DATA_LINKS = {
-    'vendor/FoundationPose': 'FOUNDATIONPOSE_REPOSITORY',
+COMMON_DATA_LINKS = {
     'vendor/GraspGen': 'GRASPGEN_REPOSITORY',
     'models/graspgen': 'GRASPGEN_MODEL_ROOT',
     'outputs/final/h2017_vision_assets/h2017_six_cup_pbr.usdc': 'H2017_ROBOT_USD',
@@ -25,9 +24,13 @@ DATA_LINKS = {
     'cache': 'CACHE_ROOT',
     'huggingface': 'HF_CACHE',
 }
+POSE_DATA_LINKS = {
+    'foundationpose': {'vendor/FoundationPose': 'FOUNDATIONPOSE_REPOSITORY'},
+    'wapr': {'vendor/WAPR': 'WAPR_REPOSITORY', 'wapr': 'WAPR_CACHE_DIR'},
+}
 
 
-def prepare_resources(target, bindings):
+def prepare_resources(target, bindings, *, pose_backend='foundationpose'):
     """Return effective bindings and a receipt for a new immutable resource view.
 
     ``target`` should be a per-snapshot directory beside the assembled runtime.
@@ -36,10 +39,15 @@ def prepare_resources(target, bindings):
     Only the commissioned ``validation_mode=none`` training path uses this view;
     original training acceptance hashes remain historical provenance.
     """
+    if pose_backend not in POSE_DATA_LINKS:
+        raise ValueError('Pose backend must be foundationpose or wapr')
     target = Path(target).expanduser().absolute()
     if target.exists() or target.is_symlink():
         raise FileExistsError(f'Resource snapshots are immutable: {target}')
-    required = set(DATA_LINKS.values()) | {'GRASPGEN_PYTHON', 'GRASPGEN_TRAINING_RUN'}
+    data_links = {**COMMON_DATA_LINKS, **POSE_DATA_LINKS[pose_backend]}
+    required = set(data_links.values()) | {'GRASPGEN_PYTHON', 'GRASPGEN_TRAINING_RUN'}
+    if pose_backend == 'wapr':
+        required.add('WAPR_PYTHON')
     missing = required - bindings.keys()
     if missing:
         raise ValueError('Missing resource bindings: ' + ', '.join(sorted(missing)))
@@ -72,9 +80,9 @@ def prepare_resources(target, bindings):
             raise FileNotFoundError(f'Missing selected checkpoint: {path}')
 
     links = []
-    for child, token in DATA_LINKS.items():
+    for child, token in data_links.items():
         path = source(token)
-        writable = token in {'CACHE_ROOT', 'HF_CACHE'}
+        writable = token in {'CACHE_ROOT', 'HF_CACHE', 'WAPR_CACHE_DIR'}
         if not writable and not path.exists():
             raise FileNotFoundError(f'Missing resource {token}: {path}')
         if writable and path.exists() and not path.is_dir():
@@ -120,9 +128,21 @@ def prepare_resources(target, bindings):
                           'training_complete.protocol_sha256 still identifies the original protocol.',
         'original_lock_validation': 'Caller checks original resources against release locks before preparation.',
         'runtime_validation_mode': 'none',
-        'foundationpose_weights': 'Bound FoundationPose checkout must contain its intended weights tree; '
-                                 'upstream resolves weights relative to real source paths.',
     }
+    if pose_backend == 'foundationpose':
+        receipt['foundationpose_weights'] = (
+            'Bound FoundationPose checkout must contain its intended weights tree; '
+            'upstream resolves weights relative to real source paths.')
+    else:
+        wapr_python = source('WAPR_PYTHON')
+        if not wapr_python.is_file():
+            raise FileNotFoundError(f'Missing WAPR interpreter: {wapr_python}')
+        receipt['pose_backend'] = 'wapr'
+        receipt['wapr'] = {'repository': str(source('WAPR_REPOSITORY')),
+                           'python': str(wapr_python),
+                           'cache': str(source('WAPR_CACHE_DIR')),
+                           'backend': 'torch', 'renderer': 'ogl',
+                           'foundationpose_required': False}
 
     # No source/model mutation: only declared cache directories may be created.
     for row in links:

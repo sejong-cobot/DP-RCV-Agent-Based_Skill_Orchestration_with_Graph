@@ -367,7 +367,7 @@ class UncheckedWarehousePolicy:
         return self.perception.select_target()
 
     def estimate_pose(self):
-        self.active_operation = 'foundationpose.register_unchecked'
+        self.active_operation = self.recipe.get('pose_backend', 'foundationpose')+'.register_unchecked'
         return self.perception.estimate_pose()
 
     def estimate_grasp(self):
@@ -601,7 +601,18 @@ def run_unchecked(args, recipe):
                           trajectory_dispatch_count=policy.trajectory_dispatch_count,
                           selection_events=policy.selection_events, placement_plans=policy.placement_plans,
                           placement_history=policy.placement_history, motion_records=policy.motion_records,
-                          pose_backend='foundationpose', grasp_backend='graspgen', semantic_backend='sam3')
+                          pose_backend=policy.recipe.get('pose_backend', 'foundationpose'),
+                          pose_provenance=(getattr(policy.perception.pose_estimator, 'provenance', None)
+                                           if policy.perception.pose_estimator else None),
+                          pose_inferences=(len(policy.perception.pose_estimator.events)
+                                           if policy.perception.pose_estimator else 0),
+                          foundationpose_inferences=(len(policy.perception.pose_estimator.events)
+                              if policy.recipe.get('pose_backend', 'foundationpose') == 'foundationpose'
+                              and policy.perception.pose_estimator else 0),
+                          wapr_inferences=(len(policy.perception.pose_estimator.events)
+                              if policy.recipe.get('pose_backend') == 'wapr'
+                              and policy.perception.pose_estimator else 0),
+                          grasp_backend='graspgen', semantic_backend='sam3')
             report.update(observation_fields=sorted(policy.cached),
                 camera_fields=sorted(next(iter(policy.cached.get('cameras', {}).values()), {})),
                 simulator_modules_loaded=[name for name in sys.modules

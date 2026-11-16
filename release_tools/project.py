@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -46,12 +47,14 @@ def reuse_bindings(data):
         'A0912_ROBOT_USD': 'assets/warehouse/a0912_stationary.usdc',
         'FOUNDATIONPOSE_REFERENCE_ROOT': 'assets/warehouse/foundationpose/web_layouts_03',
         'FOUNDATIONPOSE_MODEL_ROOT': 'models/foundationpose',
+        'WAPR_CACHE_DIR': 'wapr',
         'GRASPGEN_TRAINING_RUN': 'training/graspgen_sixcup_v1/models/run_01',
         'VISION_TEXTURES': 'assets/h2017_vision/textures',
         'ZIVID_ASSET_ROOT': 'assets/warehouse/zivid',
         'BASELINE_ROBOT_ASSETS': 'assets/h2017_baseline',
         'DOOSAN_REPOSITORY': 'vendor/h2017/doosan-robot2',
         'FOUNDATIONPOSE_REPOSITORY': 'vendor/FoundationPose',
+        'WAPR_REPOSITORY': 'vendor/WAPR',
         'GRASPGEN_REPOSITORY': 'vendor/GraspGen',
         'CUROBO_REPOSITORY': 'vendor/curobo-v0.8.0',
         'GRASPGEN_MODEL_ROOT': 'models/graspgen',
@@ -59,14 +62,16 @@ def reuse_bindings(data):
         'RUNTIME_ASSET_ROOT': 'release-assets/runtime-resources',
         'PERCEPTION_ENV': 'envs/perception',
     }
-    for token, name in [('ISAAC', 'isaac-overlay'), ('FOUNDATIONPOSE', 'foundationpose'),
+    for token, name in [('ISAAC', 'isaac-overlay'), ('FOUNDATIONPOSE', 'foundationpose'), ('WAPR', 'wapr'),
                         ('GRASPGEN', 'graspgen'), ('SAM3', 'sam3-lift100-01'), ('CUROBO', 'curobo-v080')]:
         relative[token + '_PYTHON'] = f'envs/{name}/bin/python'
     return {'DATA_ROOT': str(data), **{k: str(data / v) for k, v in relative.items()}}
 
 
 def configure(repository, *, bindings_file=None, reuse_data=None, data_root=None,
-              zivid_repo=None, skills_repo=None):
+              zivid_repo=None, skills_repo=None, pose_backend='foundationpose'):
+    if pose_backend not in ('foundationpose', 'wapr'):
+        raise ValueError('Pose backend must be foundationpose or wapr')
     values = reuse_bindings(reuse_data) if reuse_data else {}
     if bindings_file:
         document = read_json(bindings_file)
@@ -82,7 +87,8 @@ def configure(repository, *, bindings_file=None, reuse_data=None, data_root=None
             raise ValueError(f'Invalid path binding: {key}')
         values[key] = str(Path(value).expanduser().absolute())
     values.pop('RUNTIME_ROOT', None)
-    values.setdefault('FOUNDATIONPOSE_MODEL_ROOT', str(Path(values['DATA_ROOT']) / 'models/foundationpose'))
+    if pose_backend == 'foundationpose':
+        values.setdefault('FOUNDATIONPOSE_MODEL_ROOT', str(Path(values['DATA_ROOT']) / 'models/foundationpose'))
     output = Path(data_root or (Path(values['DATA_ROOT']) / 'release-runs')).expanduser().absolute()
     if output.is_relative_to(repository):
         raise ValueError('Keep generated artifacts outside this repository, under /DATA when available')
@@ -92,7 +98,15 @@ def configure(repository, *, bindings_file=None, reuse_data=None, data_root=None
     for token in ('CACHE_ROOT', 'HF_CACHE'):
         if token in values:
             Path(values[token]).mkdir(parents=True, exist_ok=True)
-    config = {'schema_version': 1, 'artifact_root': str(output), 'bindings': values}
+    # Legacy FoundationPose binding files are accepted here and diagnosed by
+    # doctor as before. A WAPR selection is new and must never silently fall
+    # back to FoundationPose paths.
+    required = () if pose_backend == 'foundationpose' else ('WAPR_PYTHON', 'WAPR_REPOSITORY', 'WAPR_CACHE_DIR')
+    missing = [token for token in required if token not in values]
+    if missing:
+        raise ValueError(f'Missing {pose_backend} bindings: {", ".join(missing)}')
+    config = {'schema_version': 1, 'artifact_root': str(output),
+              'pose_backend': pose_backend, 'bindings': values}
     write_json(repository / '.local/config.json', config)
     output.mkdir(parents=True, exist_ok=True)
     link = repository / '.local/artifacts'
@@ -110,9 +124,12 @@ def load_config(repository):
     return read_json(path)
 
 
-def runtime_links(bindings):
+def runtime_links(bindings, *, pose_backend='foundationpose'):
+    if pose_backend not in ('foundationpose', 'wapr'):
+        raise ValueError('Pose backend must be foundationpose or wapr')
     links = []
-    for name, token in [('isaac', 'ISAAC'), ('foundationpose', 'FOUNDATIONPOSE'),
+    pose = ('foundationpose', 'FOUNDATIONPOSE') if pose_backend == 'foundationpose' else ('wapr', 'WAPR')
+    for name, token in [('isaac', 'ISAAC'), pose,
                         ('graspgen', 'GRASPGEN'), ('sam3', 'SAM3')]:
         links.append({'destination': f'.venv-{name}',
                       'source': str(Path(bindings[token + '_PYTHON']).parent.parent), 'required': True})
@@ -125,6 +142,14 @@ def runtime_links(bindings):
     return links
 
 
+def materialize_runtime(repository, target, bindings, *, runtime_links, pose_backend):
+    """Pass backend selection when supported by the source-map assembler."""
+    options = {'runtime_links': runtime_links}
+    if 'pose_backend' in inspect.signature(materialize).parameters:
+        options['pose_backend'] = pose_backend
+    return materialize(repository, target, bindings, **options)
+
+
 def runtime_environment(runtime, bindings, parent=None):
     env = dict(os.environ if parent is None else parent)
     # Put exported engines first; don't leak an old workspace's PYTHONPATH.
@@ -134,7 +159,13 @@ def runtime_environment(runtime, bindings, parent=None):
                XDG_CACHE_HOME=bindings['CACHE_ROOT'], CUDA_HOME=bindings['CUDA_TOOLKIT'],
                CUDA_PATH=bindings['CUDA_TOOLKIT'],
                TORCH_EXTENSIONS_DIR=str(Path(bindings['CACHE_ROOT']) / 'torch_extensions'),
-               TORCH_HOME=str(Path(bindings['CACHE_ROOT']) / 'torch'))
+               TORCH_HOME=str(Path(bindings['CACHE_ROOT']) / 'torch'),
+               WAPR_CACHE_DIR=bindings.get('WAPR_CACHE_DIR', str(Path(bindings['CACHE_ROOT']) / 'wapr')),
+               WAPR_BACKEND='torch', WAPR_RENDERER='ogl')
+    if 'WAPR_REPOSITORY' in bindings:
+        env['WAPR_REPOSITORY'] = bindings['WAPR_REPOSITORY']
+    else:
+        env.pop('WAPR_REPOSITORY', None)
     toolkit = Path(bindings['CUDA_TOOLKIT'])
     for name, subdirectory in [('PATH', 'bin'), ('LD_LIBRARY_PATH', 'lib64')]:
         selected = str(toolkit / subdirectory)
@@ -165,6 +196,19 @@ def command_for(runtime, run, boxes, profile, bindings, *, gui=True):
             '--limit', str(boxes), *arguments]
 
 
+def profile_pose_backend(profile):
+    arguments = list(map(str, profile.get('arguments', [])))
+    indexes = [index for index, value in enumerate(arguments) if value == '--pose-backend']
+    if not indexes:
+        return 'foundationpose'
+    if len(indexes) != 1 or indexes[0] + 1 >= len(arguments):
+        raise ValueError('Profile must select exactly one --pose-backend')
+    backend = arguments[indexes[0] + 1]
+    if backend not in ('foundationpose', 'wapr'):
+        raise ValueError(f'Unsupported profile pose backend: {backend}')
+    return backend
+
+
 def source_hashes(snapshot):
     suffixes = {'.py', '.json', '.yaml', '.yml', '.urdf', '.toml', '.usd', '.usda',
                 '.usdc', '.npz', '.obj', '.stl', '.ply'}
@@ -187,7 +231,8 @@ def resource_sample():
     return sample
 
 
-def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True,
+                   pose_backend=None):
     """Resolve launch inputs without creating a run, checking a GPU, or spawning Isaac."""
     from .graphs import read_build
     name = validate_name(name)
@@ -198,7 +243,12 @@ def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=
     run = root / 'runs' / name
     if run.exists() or runtime.parent.exists():
         raise FileExistsError('Run names are immutable; choose a new name')
-    profile = read_json(profile_path or repository / 'configs/organized24.json')
+    configured = config.get('pose_backend', 'foundationpose')
+    selected = pose_backend or configured
+    profile = read_json(profile_path or repository / ('configs/organized24-wapr.json'
+                        if selected == 'wapr' else 'configs/organized24.json'))
+    if profile_pose_backend(profile) != selected or selected != configured:
+        raise ValueError('Launch profile, --pose-backend and configured setup backend must match')
     return {'executed': False, 'dependencies_checked': False, 'run': str(run), 'gui': gui,
             'graph': artifact['path'] if artifact else None,
             'graph_sha256': artifact['sha256'] if artifact else None,
@@ -206,7 +256,8 @@ def preview_launch(repository, *, name, boxes=24, profile_path=None, graph_path=
             'note': 'Actual launch creates relocated resource views before using these arguments'}
 
 
-def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True):
+def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gui=True,
+           pose_backend=None):
     from .graphs import read_build, install_built_graph
     name = validate_name(name)
     config = load_config(repository)
@@ -216,8 +267,13 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
     run, snapshot = root / 'runs' / name, root / 'snapshots' / name
     if run.exists() or snapshot.exists():
         raise FileExistsError('Run names are immutable; choose a new name')
-    profile_path = profile_path or repository / 'configs/organized24.json'
+    configured = config.get('pose_backend', 'foundationpose')
+    selected = pose_backend or configured
+    profile_path = profile_path or repository / ('configs/organized24-wapr.json'
+                         if selected == 'wapr' else 'configs/organized24.json')
     profile = read_json(profile_path)
+    if profile_pose_backend(profile) != selected or selected != configured:
+        raise ValueError('Launch profile, --pose-backend and configured setup backend must match')
     runtime = snapshot / 'graph-as-policy'
     # Isaac Sim requires X11/XWayland on Linux and otherwise silently forces
     # --no-window, even when WAYLAND_DISPLAY is available.
@@ -226,15 +282,17 @@ def launch(repository, *, name, boxes=24, profile_path=None, graph_path=None, gu
                          'Run from that desktop session, or add --headless to run without a window.')
     # Setup validation is outside the task graph; no online task verification.
     from .doctor import inspect
-    setup_report = inspect(repository, config, hash_assets=True)
+    setup_report = inspect(repository, config, hash_assets=True, pose_backend=selected)
     if not setup_report['passed']:
         failed = [row for row in setup_report.get('checks', []) if not row['passed']]
         raise ValueError('Dependency setup check failed: ' + json.dumps(failed or setup_report))
-    resources = prepare_resources(snapshot / 'resources', bindings)
+    resources = prepare_resources(snapshot / 'resources', bindings, pose_backend=selected)
     bindings = resources['bindings']
     command = command_for(runtime, run, boxes, profile, bindings, gui=gui)
     # All path/compile checks finish before starting the simulator.
-    build = materialize(repository, runtime, bindings, runtime_links=runtime_links(bindings))
+    build = materialize_runtime(repository, runtime, bindings,
+                                runtime_links=runtime_links(bindings, pose_backend=selected),
+                                pose_backend=selected)
     if graph_artifact:
         install_built_graph(runtime, graph_artifact, build)
     run.mkdir(parents=True)

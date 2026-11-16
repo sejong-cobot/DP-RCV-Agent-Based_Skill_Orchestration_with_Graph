@@ -15,7 +15,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from foundation_pose import PoseAcceptanceError
+from pose_reference import PoseAcceptanceError, rigid_pose
 from observation_archive import savez_observation
 from perception_evidence import PerceptionEvidence, array_hash, record_capture
 from PIL import Image, ImageDraw
@@ -61,7 +61,7 @@ class Perception(_module.Perception):
         self.perception_fast = bool(self.recipe.get("perception_fast", False))
         self.evidence = PerceptionEvidence(self.output / "evidence", asynchronous=self.perception_fast)
         self.pose_backend = self.recipe.get("pose_backend", "foundationpose")
-        if self.pose_backend not in {"foundationpose", "geometry"}:
+        if self.pose_backend not in {"foundationpose", "wapr", "geometry"}:
             raise ValueError("Unknown carton pose backend")
         self.pose_estimator = None
         self.inference_lock = threading.RLock()
@@ -76,9 +76,13 @@ class Perception(_module.Perception):
 
     def _ensure_pose_estimator(self):
         if self.pose_estimator is None:
-            from foundation_pose import DEFAULT_MODEL, FoundationPoseEstimator
-            self.pose_estimator = FoundationPoseEstimator(
-                self.output / "foundationpose", self.recipe.get("pose_model_manifest") or DEFAULT_MODEL)
+            if self.pose_backend == "wapr":
+                from wapr_pose import WAPRPoseEstimator
+                self.pose_estimator = WAPRPoseEstimator.from_recipe(self.output / "wapr", self.recipe)
+            else:
+                from foundation_pose import DEFAULT_MODEL, FoundationPoseEstimator
+                self.pose_estimator = FoundationPoseEstimator(
+                    self.output / "foundationpose", self.recipe.get("pose_model_manifest") or DEFAULT_MODEL)
         return self.pose_estimator
 
     def _ensure_sam3(self):
@@ -124,18 +128,21 @@ class Perception(_module.Perception):
         with self.inference_lock:
             if getattr(self, "semantic_backend", "grounding_dino_sam2") == "sam3":
                 semantic = self._ensure_sam3().prewarm()
-                fp = self._ensure_pose_estimator().prewarm() if self.pose_backend == "foundationpose" else None
+                pose = self._ensure_pose_estimator().prewarm() if self.pose_backend != "geometry" else None
                 return {"worker_pid": os.getpid(), "models_resident": True,
-                        "semantic_backend": "sam3", "sam3": semantic, "foundationpose": fp}
+                        "semantic_backend": "sam3", "sam3": semantic,
+                        "pose_backend": self.pose_backend,
+                        self.pose_backend: pose}
             dino_model, dino_processor = self.dino._get_model()
             if self.sam_model is None:
                 from transformers import Sam2Model, Sam2Processor
                 self.sam_processor = Sam2Processor.from_pretrained("facebook/sam2.1-hiera-small")
                 self.sam_model = Sam2Model.from_pretrained("facebook/sam2.1-hiera-small").to("cuda").eval()
             devices = resident_parameter_devices({"grounding_dino": dino_model, "sam2": self.sam_model}, "cuda")
-            fp = self._ensure_pose_estimator().prewarm() if self.pose_backend == "foundationpose" else None
+            pose = self._ensure_pose_estimator().prewarm() if self.pose_backend != "geometry" else None
             return {"worker_pid": os.getpid(), "models_resident": True,
-                    "dino_resident": True, "sam_resident": True, "foundationpose": fp,
+                    "dino_resident": True, "sam_resident": True, "pose_backend": self.pose_backend,
+                    self.pose_backend: pose,
                     "resident_parameter_devices": devices,
                     "model_cache_ids": {"grounding_dino": id(dino_model), "sam2": id(self.sam_model)},
                     "processor_cache_ids": {"grounding_dino": id(dino_processor), "sam2": id(self.sam_processor)}}
@@ -144,10 +151,10 @@ class Perception(_module.Perception):
     def _accept_carton_pose(proposal, result):
         pose = result["pose"]
         if pose[2, 2] < 0.965:
-            raise PoseAcceptanceError("FoundationPose top tilt exceeds suction task limit")
+            raise PoseAcceptanceError("Learned pose top tilt exceeds suction task limit")
         difference = float(np.linalg.norm(pose[:3, 3] - proposal["top"]))
         if difference > 0.025:
-            raise PoseAcceptanceError("FoundationPose disagrees with observed top by more than 25mm")
+            raise PoseAcceptanceError("Learned pose disagrees with observed top by more than 25mm")
         proposal.update(result)
         proposal.update(top=pose[:3, 3].copy(), normal=pose[:3, 2].copy(),
                         pose_vs_observed_top_m=difference)
@@ -173,6 +180,8 @@ class Perception(_module.Perception):
                 kwargs["observation_context"] = context
             if previous is not None:
                 kwargs["previous"] = previous
+            if self.pose_backend == "wapr" and previous is not None:
+                raise NotImplementedError("WAPR registration backend does not support pose tracking")
             operation = "register" if previous is None else "track_one"
             try:
                 if previous is None and tracker is not None and object_id is not None:
@@ -180,7 +189,7 @@ class Perception(_module.Perception):
                         tracker.reserve_registration(object_id)
                     except ValueError as exc:
                         raise PoseAcceptanceError(str(exc)) from exc
-                result = self.call("foundationpose." + operation,
+                result = self.call(self.pose_backend + "." + operation,
                                    estimator.estimate if previous is None else estimator.track,
                                    frame=frame, mask=mask, label=label,
                                    held_observation=held_observation, **kwargs)
@@ -198,6 +207,8 @@ class Perception(_module.Perception):
 
     def begin_tracking(self, *, object_id, frame, obj, camera_id, timestamp_s):
         """Adopt an already accepted learned pose, without a second registration."""
+        if self.pose_backend == "wapr":
+            raise NotImplementedError("WAPR registration backend does not support background tracking")
         from persistent_tracking import LatestPoseTracker
         with self.inference_lock:
             estimator = self._ensure_pose_estimator()
@@ -241,6 +252,8 @@ class Perception(_module.Perception):
             self.tracking_evidence.close()
         if getattr(self, "sam3_service", None) is not None:
             self.sam3_service.close()
+        if getattr(self, "pose_estimator", None) is not None and hasattr(self.pose_estimator, "close"):
+            self.pose_estimator.close()
 
     def measure_tracking_frame(self, frame, previous, expected_top_pose=None):
         """Associate current measured depth with one previously semantic object.
@@ -249,7 +262,6 @@ class Perception(_module.Perception):
         depth, RGB boundaries, complete image perimeter, observed dimensions and
         center agreement all come from this frame. Missing data never fills in.
         """
-        from foundation_pose import rigid_pose
         expected = rigid_pose(previous["pose"] if expected_top_pose is None else expected_top_pose)
         dimensions = np.asarray(previous["model_dimensions_m"], dtype=float)
         xyz = self.organized_points(frame)
@@ -526,7 +538,7 @@ class Perception(_module.Perception):
                 "missing_depth_policy": missing_depth_policy,
                 "coverage_complete": all(edge["strict_visible"] for edge in diagnostics),
                 "edges": diagnostics, "pre_registration_pose_accepted": False,
-                "decision_scope": "Pre-registration visibility only; FoundationPose and measured residual gates required",
+                "decision_scope": "Pre-registration visibility only; learned pose and measured residual gates required",
             }
         return coverage
 
@@ -575,7 +587,7 @@ class Perception(_module.Perception):
         if np.linalg.norm(obj["top"] - center) > 0.050:
             raise HeldObservationError("Held top fit is not near the encoder-derived suction point")
         depth_policy = (getattr(self, "recipe", {}).get("inspection_missing_depth_policy", "strict")
-                        if self.pose_backend == "foundationpose" else "strict")
+                        if self.pose_backend != "geometry" else "strict")
         obj["perimeter_coverage"] = self.require_visible_perimeter(
             obj, expected_size, missing_depth_policy=depth_policy)
         if "perimeter_visibility_diagnostic" in obj:

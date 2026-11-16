@@ -30,6 +30,7 @@ sudo reboot
 | `envs/isaac-overlay` | 시뮬레이터 실행 환경 | NumPy 2.5.3 |
 | `envs/perception` | 공통 인지 패키지 | scikit-learn 1.8.0 |
 | `envs/foundationpose` | FoundationPose, PyTorch3D, nvdiffrast, mycpp | PyTorch3D 0.7.9, nvdiffrast 0.4.0 |
+| `envs/wapr` | WAPR OpenGL/Torch pose layer; 공통 perception/Isaac 상속 | WAPR source `4e591be`, kornia 0.8.3, pybind11 3.1.0 |
 | `envs/graspgen` | GraspGen·6컵 학습 모델 지원 | Torch 2.11.0+cu128 |
 | `envs/sam3-lift100-01` | SAM3 | Torch 2.10.0+cu128, NumPy 1.26.4 |
 | `envs/curobo-v080` | cuRobo native v2 API | nvidia-curobo 0.8.0 |
@@ -41,11 +42,11 @@ Python은 모든 환경에서 3.12.13입니다. 환경별 패키지 목록은 [e
 | 명령 | 작업 |
 |---|---|
 | `setup_environment … init` | 새 데이터 경로, 전체 binding, 환경변수 스크립트 생성 |
-| `setup_environment … sources` | IsaacLab·SAM3·FoundationPose·GraspGen·cuRobo·Doosan·Zivid·open-robot-skills 소스를 고정 commit으로 설치 |
-| `setup_environment … packages` | Python과 7개 실행 환경의 패키지 설치 |
-| `setup_environment … native` | 소스 패키지 설치, FoundationPose CUDA/C++ 확장 빌드 |
-| `download_resources --bindings …` | 모델 다운로드, 저장소 `assets/` 설치 및 해시 검사 |
-| `setup_environment … links` | 환경 간 연결 및 FoundationPose weights 심볼릭 링크 생성 |
+| `setup_environment --pose-backend … sources` | 공통 소스와 선택한 FoundationPose 또는 WAPR 소스를 고정 commit으로 설치 |
+| `setup_environment --pose-backend … packages` | 공통 6개 layer와 선택한 pose layer 패키지 설치 |
+| `setup_environment --pose-backend … native` | FoundationPose native 확장 또는 WAPR OpenGL renderer 빌드 |
+| `download_resources --pose-backend …` | 공통 모델/자산과 선택한 pose 가중치만 다운로드·해시 검사 |
+| `setup_environment --pose-backend … links` | 공통 환경 연결; FoundationPose일 때만 weights 심볼릭 링크 생성 |
 | `setup_environment … check` | 환경 버전과 확장 파일 확인 |
 | `palletizing.py configure …` | 현재 저장소의 `.local/config.json` 연결 |
 | `palletizing.py doctor --hash-assets` | 실행에 필요한 경로·모델·자산·소스 검사 |
@@ -59,17 +60,22 @@ README의 모델 환경 설치가 끝난 터미널에서 실행합니다. SAM3 �
 ```bash
 huggingface-cli login
 python3 -m release_tools.download_resources \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --bindings "$GAP_DATA/config/bindings.json"
 python3 -m release_tools.setup_environment \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" links
 ```
 
 모델 다운로드 위치와 자산 원본·SHA-256은 [downloads.lock.json](../environments/downloads.lock.json)에 고정되어 있습니다.
 
+WAPR 설치는 `--pose-backend wapr`을 `init`, `sources`, `packages`, `native`, `links`, `check`, resource download, `configure`, `doctor`, run에 일관되게 사용합니다. 전용 layer는 generic perception/Isaac package만 상속하고 FoundationPose layer/repository/weights 및 nvdiffrast를 참조하지 않습니다. 기본 renderer는 OpenGL이며 `WAPR_RENDERER=nvdiffrast`를 지원 설치 경로로 제공하지 않습니다. Linux system prerequisite는 `g++`, CMake, CUDA 12.8 `nvcc`, OpenGL/EGL development headers와 libraries입니다.
+
 | 항목 | 출처 | 저장 위치 |
 |---|---|---|
 | SAM3 | `facebook/sam3` | `$GAP_DATA/models/sam3/` |
 | FoundationPose scorer/refiner | 공식 공개 Google Drive | `$GAP_DATA/models/foundationpose/` |
+| WAPR 공식 4 weights (CC BY-ND 4.0) | `SEU-WYL/WAPR` revision `676c54f…` | `$GAP_DATA/wapr/cache/weights/` |
 | GraspGen 원본 YAML·가중치 | `adithyamurali/GraspGenModels` | `$GAP_DATA/models/graspgen/pretrained/` |
 | 6컵 GraspGen | `kimyg119/graspgen-sixcup-h2017-v1` | `$GAP_DATA/models/graspgen/finetuned_six_cup_v1/` |
 | 로봇·Lift100·Zivid·텍스처·상자·배치 | 이 Git 저장소의 [`assets/`](../assets/) | `$GAP_DATA/assets/`, `$GAP_DATA/release-assets/` |
@@ -89,10 +95,13 @@ source "$GAP_DATA/config/environment.sh"
 source "$GAP_DATA/envs/tools/bin/activate"
 
 python3 -m release_tools.setup_environment \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" packages
 python3 -m release_tools.setup_environment \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" native
 python3 -m release_tools.download_resources \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --bindings "$GAP_DATA/config/bindings.json"
 ```
 
@@ -100,6 +109,7 @@ GPU가 보이지 않는 빌드 서버에서는 아키텍처를 직접 지정합�
 
 ```bash
 python3 -m release_tools.setup_environment \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" \
   --cuda-arch-list 12.0 --jobs 8 native
 ```
@@ -110,6 +120,7 @@ GPU 종류를 확인할 수 있는 호스트에서는 자동 감지합니다. `F
 
 ```bash
 python3 -m release_tools.download_resources \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --bindings "$GAP_DATA/config/bindings.json" --verify-only
 ```
 
@@ -121,8 +132,9 @@ python3 -m release_tools.download_resources \
 
 ```bash
 python3 -m release_tools.setup_environment \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" check
-python3 palletizing.py doctor --hash-assets
+python3 palletizing.py doctor --pose-backend "${POSE_BACKEND:-foundationpose}" --hash-assets
 python3 palletizing.py check-policy
 python3 palletizing.py build-graph
 python3 palletizing.py run-in-simulator --boxes 1 --name smoke_001

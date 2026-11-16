@@ -27,11 +27,13 @@ RELATIVE_BINDINGS = {
     'ENV_ROOT': 'envs', 'BASE_ISAAC_ENV': 'envs/env_isaaclab',
     'PERCEPTION_ENV': 'envs/perception', 'ISAAC_PYTHON': 'envs/isaac-overlay/bin/python',
     'FOUNDATIONPOSE_PYTHON': 'envs/foundationpose/bin/python',
+    'WAPR_PYTHON': 'envs/wapr/bin/python',
     'GRASPGEN_PYTHON': 'envs/graspgen/bin/python',
     'SAM3_PYTHON': 'envs/sam3-lift100-01/bin/python',
     'CUROBO_PYTHON': 'envs/curobo-v080/bin/python',
     'ISAACLAB_REPOSITORY': 'vendor/IsaacLab',
     'FOUNDATIONPOSE_REPOSITORY': 'vendor/FoundationPose',
+    'WAPR_REPOSITORY': 'vendor/WAPR',
     'GRASPGEN_REPOSITORY': 'vendor/GraspGen', 'SAM3_REPOSITORY': 'vendor/sam3',
     'CUROBO_REPOSITORY': 'vendor/curobo-v0.8.0',
     'PYTORCH3D_REPOSITORY': 'vendor/pytorch3d',
@@ -41,6 +43,7 @@ RELATIVE_BINDINGS = {
     'OPEN_ROBOT_SKILLS_REPOSITORY': 'vendor/open-robot-skills',
     'SAM3_CHECKPOINT': 'models/sam3/sam3.pt',
     'FOUNDATIONPOSE_MODEL_ROOT': 'models/foundationpose',
+    'WAPR_CACHE_DIR': 'wapr',
     'GRASPGEN_MODEL_ROOT': 'models/graspgen/pretrained',
     'GRASPGEN_TRAINING_RUN': 'models/graspgen/finetuned_six_cup_v1',
     'FOUNDATIONPOSE_REFERENCE_ROOT': 'assets/foundationpose/web_layouts_03',
@@ -71,12 +74,16 @@ def validate_cuda_arch(value):
 
 
 class Setup:
-    def __init__(self, repository, data, cuda, *, cuda_arch=None, jobs=8):
+    def __init__(self, repository, data, cuda, *, cuda_arch=None, jobs=8,
+                 pose_backend='foundationpose'):
         self.repository = Path(repository).resolve()
         self.data = Path(data).expanduser().absolute()
         self.cuda = Path(cuda).expanduser().absolute()
         self.cuda_arch = validate_cuda_arch(cuda_arch) if cuda_arch else None
         self.jobs = jobs
+        if pose_backend not in ('foundationpose', 'wapr'):
+            raise ValueError('--pose-backend must be foundationpose or wapr')
+        self.pose_backend = pose_backend
         if jobs < 1:
             raise ValueError('--jobs must be positive')
         if self.data.resolve().is_relative_to(self.repository):
@@ -84,7 +91,9 @@ class Setup:
         if self.data.is_symlink():
             raise ValueError('Data root must not be a symlink')
         self.index = read_json(self.repository / 'environments/environment-lock.json')
-        self.layers = self.index['setup_order']
+        self.layers = list(self.index['setup_order'])
+        if pose_backend == 'wapr':
+            self.layers[self.layers.index('foundationpose')] = 'wapr'
         self.python_version = self.index['python']
         self.bindings = {key: str(self.data / value) for key, value in RELATIVE_BINDINGS.items()}
         self.bindings.update(DATA_ROOT=str(self.data), CUDA_TOOLKIT=str(self.cuda), ROS_PREFIX='/opt/ros/jazzy')
@@ -92,6 +101,10 @@ class Setup:
         if config.is_file():
             saved = read_json(config)
             self.bindings.update(saved.get('bindings', saved))
+        selection = self.data / 'config/setup.json'
+        if selection.is_file() and read_json(selection).get('pose_backend') != pose_backend:
+            raise ValueError('Existing setup selected a different pose backend; pass the same '
+                             '--pose-backend or use a fresh --data-root')
         for key, value in self.bindings.items():
             if not isinstance(value, str) or not Path(value).is_absolute() or '@@' in value or '${' in value:
                 raise ValueError(f'Binding {key} must be a concrete absolute path')
@@ -117,16 +130,22 @@ class Setup:
                         PATH=str(self.cuda / 'bin') + os.pathsep + self.env.get('PATH', ''),
                         LD_LIBRARY_PATH=str(self.cuda / 'lib64'), MAX_JOBS=str(jobs),
                         TORCH_EXTENSIONS_DIR=str(self.data / 'cache/torch_extensions'), CUROBO_USE_PYBIND='0')
+        self.env.update(WAPR_CACHE_DIR=self.bindings['WAPR_CACHE_DIR'],
+                        WAPR_BACKEND='torch', WAPR_RENDERER='ogl')
 
     def plan(self):
+        prerequisites = ['uv==' + self.index['host_reference']['uv'], 'git', 'g++', 'make', 'cmake',
+                         'pkg-config', 'CUDA toolkit 12.8', 'NVIDIA driver for simulation']
+        if self.pose_backend == 'foundationpose':
+            prerequisites += ['Eigen3 headers', 'Boost system/program_options headers']
+        else:
+            prerequisites += ['OpenGL and EGL development headers/libraries']
         return {'data_root': str(self.data), 'bindings': str(self.data / 'config/bindings.json'),
                 'python': self.python_version, 'uv': self.index['host_reference']['uv'],
                 'cuda_toolkit': str(self.cuda), 'cuda_arch_list': self.cuda_arch or 'detect on native stage',
-                'layers': self.layers, 'stages': list(STAGES),
+                'pose_backend': self.pose_backend, 'layers': self.layers, 'stages': list(STAGES),
                 'assets': 'Download models/assets separately; check does not claim simulator validation',
-                'prerequisites': ['uv==' + self.index['host_reference']['uv'], 'git', 'g++', 'make', 'cmake',
-                                  'pkg-config', 'Eigen3 headers', 'Boost system/program_options headers',
-                                  'CUDA toolkit 12.8', 'NVIDIA driver for simulation']}
+                'prerequisites': prerequisites}
 
     def safe_path(self, path):
         path = Path(path)
@@ -158,16 +177,22 @@ class Setup:
         config = self.safe_path(self.data / 'config/bindings.json')
         if not config.exists():
             write_json(config, self.bindings)
+        selection = self.safe_path(self.data / 'config/setup.json')
+        if not selection.exists():
+            write_json(selection, {'schema_version': 1, 'pose_backend': self.pose_backend})
         shell = self.safe_path(self.data / 'config/environment.sh')
         if not shell.exists():
             exports = dict(GAP_DATA=str(self.data), CUDA_TOOLKIT=str(self.cuda),
+                           POSE_BACKEND=self.pose_backend,
                            CUDA_HOME=str(self.cuda), CUDA_PATH=str(self.cuda),
                            LD_LIBRARY_PATH=str(self.cuda / 'lib64'),
                            UV_CACHE_DIR=str(self.data / 'cache/uv'),
                            UV_PYTHON_INSTALL_DIR=str(self.data / 'toolchains/python'),
                            PIP_CACHE_DIR=str(self.data / 'cache/pip'),
                            TMPDIR=str(self.data / 'cache/tmp'),
-                           XDG_CACHE_HOME=self.bindings['CACHE_ROOT'], HF_HOME=self.bindings['HF_CACHE'])
+                           XDG_CACHE_HOME=self.bindings['CACHE_ROOT'], HF_HOME=self.bindings['HF_CACHE'],
+                           WAPR_CACHE_DIR=self.bindings['WAPR_CACHE_DIR'], WAPR_BACKEND='torch',
+                           WAPR_RENDERER='ogl')
             content = '# Generated by release_tools.setup_environment; source this file in Bash.\n'
             content += ''.join(f'export {key}={shlex.quote(value)}\n' for key, value in exports.items())
             prefix = os.pathsep.join(map(str, (self.cuda / 'bin', self.data / 'envs/tools/bin', self.data / 'bin')))
@@ -249,8 +274,11 @@ class Setup:
         return executable
 
     def source_rows(self):
+        excluded = ({'WAPR'} if self.pose_backend == 'foundationpose' else
+                    {'FoundationPose', 'pytorch3d', 'nvdiffrast'})
         return [row for row in read_json(self.repository / 'environments/sources.lock.json')['repositories']
-                if row.get('path_template') and '@@RUNTIME_ROOT@@' not in row['path_template']]
+                if row.get('path_template') and '@@RUNTIME_ROOT@@' not in row['path_template']
+                and row['name'] not in excluded]
 
     def expand(self, text):
         for key, value in self.bindings.items():
@@ -347,9 +375,13 @@ class Setup:
             ('isaac-overlay', 'isaac_base.pth'): base + '\n',
             ('perception', 'h2017_dependencies.pth'): '\n'.join(([str(ros)] if ros.is_dir() else []) + [overlay, base]) + '\n',
             ('foundationpose', 'perception_dependencies.pth'): '\n'.join([perception, overlay, base]) + '\n',
+            ('wapr', 'perception_dependencies.pth'): '\n'.join([perception, overlay, base]) + '\n',
+            ('wapr', 'wapr_source.pth'): self.bindings['WAPR_REPOSITORY'] + '\n',
             ('graspgen', 'perception_deps.pth'): f'import site; site.addsitedir({perception!r})\n',
         }
         for (layer, name), content in rows.items():
+            if layer not in self.layers:
+                continue
             self.require_owner(self.environment(layer))
             path = self.safe_path(self.site(layer) / name)
             if path.exists():
@@ -369,7 +401,7 @@ class Setup:
                 return validate_cuda_arch(';'.join(line.strip() for line in output.splitlines()))
             except (subprocess.CalledProcessError, ValueError):
                 pass
-        executable = self.environment('foundationpose') / 'bin/python'
+        executable = self.environment('foundationpose' if self.pose_backend == 'foundationpose' else 'wapr') / 'bin/python'
         try:
             output = self.run([executable, '-I', '-c', 'import torch; '
                                'print(";".join(sorted({"%d.%d" % torch.cuda.get_device_capability(i) '
@@ -387,9 +419,16 @@ class Setup:
         for tool in ('g++', 'make', 'pkg-config'):
             if not shutil.which(tool):
                 raise ValueError(f'Missing native prerequisite: {tool}; install build-essential and pkg-config')
-        for path in ('/usr/include/eigen3/Eigen/Core', '/usr/include/boost/program_options.hpp'):
-            if not Path(path).is_file():
-                raise ValueError(f'Missing native prerequisite: {path}; install libeigen3-dev and libboost-program-options-dev/libboost-system-dev')
+        if self.pose_backend == 'foundationpose':
+            for path in ('/usr/include/eigen3/Eigen/Core', '/usr/include/boost/program_options.hpp'):
+                if not Path(path).is_file():
+                    raise ValueError(f'Missing native prerequisite: {path}; install libeigen3-dev and libboost-program-options-dev/libboost-system-dev')
+        else:
+            for library in ('egl', 'gl'):
+                probe = subprocess.run(['pkg-config', '--exists', library], env=self.env)
+                if probe.returncode:
+                    raise ValueError(f'Missing WAPR OpenGL prerequisite: pkg-config {library}; '
+                                     'install OpenGL/EGL development headers and libraries')
         nvcc = self.cuda / 'bin/nvcc'
         if not nvcc.is_file():
             raise ValueError(f'Missing CUDA compiler: {nvcc}; set --cuda-toolkit to a complete CUDA 12.8 toolkit')
@@ -435,6 +474,13 @@ class Setup:
                 isolation = [] if 'vcs_info' in direct else ['--no-build-isolation']
                 self.run(['uv', 'pip', 'install', '--python', executable, '--no-deps',
                           *isolation, *rebuild, *editable, target], extra_env=layer_env)
+        if self.pose_backend == 'wapr':
+            wapr = self.environment('wapr') / 'bin/python'
+            self.run([wapr, '-I', '-c', 'from wapr.ogl import ensure_ogl; ensure_ogl()'],
+                     extra_env=dict(native_env, WAPR_BACKEND='torch', WAPR_RENDERER='ogl',
+                                    WAPR_CACHE_DIR=self.bindings['WAPR_CACHE_DIR']))
+            write_json(receipt, build_identity)
+            return
         fp = self.environment('foundationpose') / 'bin/python'
         cmake = self.environment('foundationpose') / 'bin/cmake'
         native_env = dict(native_env, PATH=os.pathsep.join(
@@ -450,6 +496,8 @@ class Setup:
 
     def links(self):
         self.write_inheritance()
+        if self.pose_backend == 'wapr':
+            return
         path = self.safe_path(Path(self.bindings['FOUNDATIONPOSE_REPOSITORY'])) / 'weights'
         target = Path(self.bindings['FOUNDATIONPOSE_MODEL_ROOT'])
         # The model downloader may populate the destination after this stage.
@@ -485,10 +533,15 @@ class Setup:
                        if item['canonical_name'] not in bundled and own.get(item['canonical_name']) != item['version']}
             if missing:
                 failures.append({'layer': layer, 'missing_own_distributions': missing})
-        for row in read_json(self.repository / 'environments/native-extensions.lock.json')['files']:
-            path = Path(self.expand(row['path']))
-            if not path.is_file():
-                failures.append({'missing_native_extension': str(path)})
+        if self.pose_backend == 'foundationpose':
+            for row in read_json(self.repository / 'environments/native-extensions.lock.json')['files']:
+                path = Path(self.expand(row['path']))
+                if not path.is_file():
+                    failures.append({'missing_native_extension': str(path)})
+        else:
+            cache = Path(self.bindings['WAPR_CACHE_DIR']) / 'cache/native_build/ogl'
+            if not any(cache.glob('*/_gpu_render*.so')):
+                failures.append({'missing_wapr_opengl_renderer': str(cache)})
         report = {'passed': not failures, 'failures': failures,
                   'scope': 'Environment metadata and native files only; run doctor with assets, then one-box simulation separately'}
         write_json(self.data / 'setup-inputs/check.json', report)
@@ -503,11 +556,13 @@ def main(argv=None):
     parser.add_argument('--cuda-toolkit', required=True, type=Path, help='Complete CUDA 12.8 toolkit directory')
     parser.add_argument('--cuda-arch-list', help='Target GPU capabilities; default detects using nvidia-smi, then Torch')
     parser.add_argument('--jobs', type=int, default=8, help='Native compilation parallelism (default: 8)')
+    parser.add_argument('--pose-backend', choices=('foundationpose', 'wapr'), default='foundationpose',
+                        help='Pose layer to install; selection is persisted per data root')
     parser.add_argument('stage', nargs='?', choices=('plan', *STAGES, 'all'), default='plan')
     args = parser.parse_args(argv)
     try:
         setup = Setup(Path(__file__).resolve().parents[1], args.data_root, args.cuda_toolkit,
-                      cuda_arch=args.cuda_arch_list, jobs=args.jobs)
+                      cuda_arch=args.cuda_arch_list, jobs=args.jobs, pose_backend=args.pose_backend)
         if args.stage == 'plan':
             print(json.dumps(setup.plan(), indent=2))
             return 0

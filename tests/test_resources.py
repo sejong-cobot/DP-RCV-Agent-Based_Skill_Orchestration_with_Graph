@@ -9,12 +9,12 @@ import unittest
 
 
 class ResourceTests(unittest.TestCase):
-    def prepare(self, target, bindings):
+    def prepare(self, target, bindings, *, pose_backend='foundationpose'):
         # A missing adapter is the intentional initial red state.
         self.assertIsNotNone(importlib.util.find_spec('release_tools.resources'),
                              'Portable resource adapter is missing')
         from release_tools.resources import prepare_resources
-        return prepare_resources(target, bindings)
+        return prepare_resources(target, bindings, pose_backend=pose_backend)
 
     def fixture(self, root):
         external = root / 'independent resource storage'
@@ -131,6 +131,34 @@ class ResourceTests(unittest.TestCase):
                 file.write_text('new cache entry')
                 self.assertEqual(file.read_text(), 'new cache entry')
             self.assertFalse(Path(bindings['DATA_ROOT']).exists())
+
+    def test_wapr_resource_view_has_no_foundationpose_repository_or_weight_contract(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bindings, _, _ = self.fixture(root)
+            bindings.pop('FOUNDATIONPOSE_REPOSITORY')
+            external = root / 'independent resource storage'
+            wapr_repo = external / 'wapr repo'
+            wapr_repo.mkdir()
+            wapr_python = external / 'python environments/wapr/bin/python'
+            wapr_python.parent.mkdir(parents=True)
+            wapr_python.write_bytes(b'wapr-python')
+            catalog = external / 'shared mesh catalog'
+            catalog.mkdir()
+            (catalog / 'model_catalog.json').write_text('{}\n')
+            bindings.update(WAPR_REPOSITORY=str(wapr_repo), WAPR_PYTHON=str(wapr_python),
+                            WAPR_CACHE_DIR=str(external / 'wapr cache'),
+                            FOUNDATIONPOSE_REFERENCE_ROOT=str(catalog))
+            result = self.prepare(root / 'resources', bindings, pose_backend='wapr')
+            data = Path(result['bindings']['DATA_ROOT'])
+            receipt = result['receipt']
+            self.assertFalse((data / 'vendor/FoundationPose').exists())
+            self.assertEqual((data / 'vendor/WAPR').resolve(), wapr_repo.resolve())
+            self.assertEqual((data / 'wapr').resolve(), Path(bindings['WAPR_CACHE_DIR']).resolve())
+            self.assertNotIn('foundationpose_weights', receipt)
+            self.assertFalse(receipt['wapr']['foundationpose_required'])
+            self.assertEqual(result['bindings']['FOUNDATIONPOSE_REFERENCE_ROOT'], str(catalog))
+            self.assertNotIn('FOUNDATIONPOSE_REPOSITORY', receipt['original_bindings'])
 
     def test_missing_selected_weight_leaves_no_partial_overlay(self):
         with tempfile.TemporaryDirectory() as temp:
