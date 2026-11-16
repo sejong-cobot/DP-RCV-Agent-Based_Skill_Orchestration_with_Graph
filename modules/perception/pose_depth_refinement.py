@@ -1,4 +1,4 @@
-"""Local model-to-depth registration, initialized by learned FoundationPose.
+"""Local model-to-depth registration, initialized by a learned metric pose.
 
 Only the observed top and its four exterior edges constrain the local update.
 An independently scanned rectangular model supplies the metric edge positions.
@@ -9,7 +9,7 @@ import json
 
 import cv2
 import numpy as np
-from foundation_pose import PoseAcceptanceError
+from pose_reference import PoseAcceptanceError
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
@@ -169,7 +169,7 @@ def refine_top_points(points, boundary, initial_top_pose, dimensions, *, boundar
     refined = initial.copy()
     refined[:3, :3] = initial[:3, :3] @ Rotation.from_rotvec(delta[:3]).as_matrix()
     refined[:3, 3] = initial[:3, 3] + initial[:3, :3] @ delta[3:6]
-    evidence = {"method": "FoundationPose-initialized point-to-plane and four-edge registration",
+    evidence = {"method": "learned-pose-initialized point-to-plane and four-edge registration",
                      "translation_correction_m": distance, "rotation_correction_deg": np.rad2deg(angle),
                      "plane_rms_m": plane_rms, "edge_rms_m": edge_rms,
                      "edge_span_fractions": coverages, "optimizer_evaluations": fitted.nfev,

@@ -5,27 +5,35 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from .materialize import expand, materialize
-from .project import file_hash, read_json, runtime_environment, runtime_links
+from .materialize import expand
+from .project import (file_hash, materialize_runtime, read_json,
+                      runtime_environment, runtime_links)
 from .resources import prepare_resources
 
 
-def inspect(repository, config, *, hash_assets=False):
+def inspect(repository, config, *, hash_assets=False, pose_backend=None):
     root = Path(config['artifact_root']) / 'doctor'
     root.mkdir(parents=True, exist_ok=True)
     # Metadata probes need the launcher's clean search path, even before the
     # application sources can be assembled. No model code is imported here.
     with tempfile.TemporaryDirectory(prefix='metadata-', dir=root) as temporary:
-        return _inspect(repository, config, Path(temporary), hash_assets=hash_assets)
+        return _inspect(repository, config, Path(temporary), hash_assets=hash_assets,
+                        pose_backend=pose_backend or config.get('pose_backend', 'foundationpose'))
 
 
-def _inspect(repository, config, metadata_root, *, hash_assets=False):
+def _inspect(repository, config, metadata_root, *, hash_assets=False,
+             pose_backend='foundationpose'):
+    if pose_backend not in ('foundationpose', 'wapr'):
+        raise ValueError('Pose backend must be foundationpose or wapr')
     bindings = config['bindings']
     required = set(read_json(repository / 'manifests/source-map.json')['required_tokens'])
-    required |= {'ISAAC_PYTHON', 'FOUNDATIONPOSE_PYTHON', 'GRASPGEN_PYTHON', 'SAM3_PYTHON',
+    required |= {'ISAAC_PYTHON', 'GRASPGEN_PYTHON', 'SAM3_PYTHON',
                  'OPEN_ROBOT_SKILLS_REPOSITORY', 'DOOSAN_REPOSITORY', 'BASELINE_ROBOT_ASSETS',
                  'VISION_TEXTURES', 'SOURCE_SCENARIO', 'SAM3_CHECKPOINT', 'SAM3_REPOSITORY',
                  'FOUNDATIONPOSE_REFERENCE_ROOT', 'RUNTIME_ASSET_ROOT'}
+    required |= ({'FOUNDATIONPOSE_PYTHON'}
+                 if pose_backend == 'foundationpose' else
+                 {'WAPR_PYTHON', 'WAPR_REPOSITORY', 'WAPR_CACHE_DIR'})
     missing = sorted(required - set(bindings))
     if missing:
         return {'passed': False, 'missing_bindings': missing}
@@ -35,7 +43,13 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
         path = Path(bindings[token])
         records.append({'check': 'binding', 'token': token, 'path': str(path), 'passed': path.exists()})
     resources = read_json(repository / 'manifests/source-map.json')['external_resources']
+    if pose_backend == 'wapr':
+        resources = [row for row in resources
+                     if '@@FOUNDATIONPOSE_REPOSITORY@@' not in row.get('path', row.get('source', ''))]
     models = read_json(repository / 'environments/models.lock.json')['files']
+    models = [row for row in models if not (
+        pose_backend == 'wapr' and row['path'].startswith('@@FOUNDATIONPOSE_MODEL_ROOT@@/'))
+        and not (pose_backend == 'foundationpose' and row['path'].startswith('@@WAPR_CACHE_DIR@@/'))]
     for row in [*resources, *models]:
         value = row.get('path', row.get('source'))
         try:
@@ -52,7 +66,7 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
         records.append(record)
     # FoundationPose loads weights relative to its real checkout, independently
     # of the model-root binding. Check that actual-opened location as well.
-    for row in models:
+    for row in models if pose_backend == 'foundationpose' else []:
         prefix = '@@FOUNDATIONPOSE_MODEL_ROOT@@/'
         if not row['path'].startswith(prefix):
             continue
@@ -64,6 +78,9 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
         records.append(record)
     source_lock = read_json(repository / 'environments/sources.lock.json')
     for row in source_lock['repositories']:
+        if (pose_backend == 'wapr' and row['name'] in {'FoundationPose', 'pytorch3d', 'nvdiffrast'}) \
+                or (pose_backend == 'foundationpose' and row['name'] == 'WAPR'):
+            continue
         template = row.get('path_template')
         if not template or '@@RUNTIME_ROOT@@' in template:
             continue
@@ -87,7 +104,8 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
         except (OSError, subprocess.TimeoutExpired) as error:
             record.update(passed=False, error=str(error))
         records.append(record)
-    for row in read_json(repository / 'environments/native-extensions.lock.json')['files']:
+    for row in (read_json(repository / 'environments/native-extensions.lock.json')['files']
+                if pose_backend == 'foundationpose' else []):
         value = row['path']
         env_prefix = '@@ENV_ROOT@@/foundationpose/'
         if value.startswith(env_prefix):
@@ -101,6 +119,13 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
             record.update(actual_sha256=file_hash(path), observed_reference_sha256=row['sha256'])
             record['matches_observed_build'] = record['actual_sha256'] == row['sha256']
         records.append(record)
+    if pose_backend == 'wapr':
+        native_root = Path(bindings['WAPR_CACHE_DIR']) / 'cache/native_build/ogl'
+        libraries = list(native_root.glob('*/_gpu_render*.so'))
+        records.append({'check': 'wapr_opengl_renderer', 'path': str(native_root),
+                        'passed': bool(libraries),
+                        'libraries': [str(path) for path in libraries],
+                        'scope': 'Pinned WAPR defaults to OpenGL; nvdiffrast is not imported or checked'})
     try:
         result = subprocess.run([bindings['CUROBO_PYTHON'],
                                 str(repository / 'release_tools/curobo_source_check.py'),
@@ -116,6 +141,8 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
     index = read_json(repository / 'environments/environment-lock.json')
     for entry in index['environments']:
         if entry['role'] != 'runtime':
+            continue
+        if entry['name'] == ('wapr' if pose_backend == 'foundationpose' else 'foundationpose'):
             continue
         lock = read_json(repository / 'environments' / entry['lock_file'])
         try:
@@ -142,9 +169,12 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='cpu-', dir=root) as temp:
             runtime = Path(temp) / 'graph-as-policy'
-            view = prepare_resources(Path(temp) / 'resources', bindings)
+            view = prepare_resources(Path(temp) / 'resources', bindings,
+                                     pose_backend=pose_backend)
             effective = view['bindings']
-            build = materialize(repository, runtime, effective, runtime_links=runtime_links(effective))
+            build = materialize_runtime(repository, runtime, effective,
+                                        runtime_links=runtime_links(effective, pose_backend=pose_backend),
+                                        pose_backend=pose_backend)
             code = (
                 'import importlib.util,json,sys; from pathlib import Path; '
                 'root=Path(sys.argv[1]).resolve(); '
@@ -153,7 +183,8 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
                 'print(json.dumps({"origins":origins,"passed":ok,"prefix":sys.prefix})); '
                 'sys.exit(0 if ok else 1)'
             )
-            for token in ['ISAAC_PYTHON', 'FOUNDATIONPOSE_PYTHON']:
+            for token in ['ISAAC_PYTHON', 'FOUNDATIONPOSE_PYTHON' if pose_backend == 'foundationpose'
+                          else 'WAPR_PYTHON']:
                 try:
                     result = subprocess.run([bindings[token], '-c', code, str(runtime)],
                         env=runtime_environment(runtime, effective), cwd=runtime,
@@ -168,5 +199,6 @@ def _inspect(repository, config, metadata_root, *, hash_assets=False):
                             'files': build['files_written'], 'links': build['links_created'],
                             'modified_sources': build['modified_source_files']})
     return {'passed': all(row['passed'] for row in records), 'hash_assets': hash_assets,
+            'pose_backend': pose_backend,
             'scope': 'CPU paths, optional hashes and effective GaP import origins; no GPU inference test',
             'checks': records}

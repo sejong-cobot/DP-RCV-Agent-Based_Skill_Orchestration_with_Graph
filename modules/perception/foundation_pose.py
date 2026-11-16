@@ -18,14 +18,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 from observation_archive import savez_observation
+from pose_reference import (PoseAcceptanceError,
+                            load_reference_models as _load_reference_models,
+                            metric_intrinsics as _metric_intrinsics,
+                            select_reference_model as _select_reference_model)
 
 DATA = Path("@@DATA_ROOT@@")
 DEFAULT_MODEL = DATA / "assets/warehouse/foundationpose/carton_reference_01/model_manifest.json"
 UPSTREAM = DATA / "vendor/FoundationPose"
-
-
-class PoseAcceptanceError(ValueError):
-    """Current observations cannot support an accepted pose; another view may."""
 
 
 def metric_intrinsics(value):
@@ -140,6 +140,13 @@ def rigid_pose(value):
             or not np.isclose(np.linalg.det(pose[:3, :3]), 1, atol=1e-4)):
         raise ValueError("FoundationPose must return a finite rigid object-to-camera transform")
     return pose
+
+
+# Preserve FoundationPose's public imports while both learned backends use the
+# same independent-reference validation and calibrated footprint selection.
+metric_intrinsics = _metric_intrinsics
+load_reference_models = _load_reference_models
+select_reference_model = _select_reference_model
 
 
 def centered_mesh_pose(object_to_base, camera_to_base, model_center):

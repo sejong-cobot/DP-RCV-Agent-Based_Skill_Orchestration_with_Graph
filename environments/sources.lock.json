@@ -3,6 +3,19 @@
   "kind": "source-provenance-lock",
   "repositories": [
     {
+      "name": "WAPR",
+      "origin": "https://github.com/WangYuLin-SEU/WAPR.git",
+      "commit": "4e591be318a828c91980c58ef8bbdc34e6599881",
+      "dirty": false,
+      "status": [],
+      "tracked_changes": [],
+      "submodules": [],
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "path_template": "@@WAPR_REPOSITORY@@",
+      "bundled_source": false,
+      "license_directory": "third_party/wapr"
+    },
+    {
       "name": "FoundationPose",
       "origin": "https://github.com/NVlabs/FoundationPose.git",
       "commit": "a1b694b83e633c2cb6115b9063d940a687759392",

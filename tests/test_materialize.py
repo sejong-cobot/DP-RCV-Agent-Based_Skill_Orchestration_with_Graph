@@ -94,6 +94,30 @@ class MaterializationTests(unittest.TestCase):
             self.assertEqual((target / 'assets/robot.usda').resolve(), asset)
             self.assertEqual(receipt['modified_source_files'], ['modules/policy/sample.py'])
 
+    def test_wapr_omits_foundationpose_resources_without_resolving_their_bindings(self):
+        from release_tools.materialize import materialize
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = self.fixture(root)
+            manifest = repo / 'manifests/source-map.json'
+            record = json.loads(manifest.read_text())
+            mesh = root / 'carton.ply'
+            mesh.write_text('independent reference')
+            record['external_resources'] = [
+                {'source': '@@FOUNDATIONPOSE_REPOSITORY@@/weights/config.yml',
+                 'destination': 'fp/config.yml', 'pose_backends': ['foundationpose']},
+                {'source': str(mesh), 'destination': 'reference/carton.ply'},
+            ]
+            manifest.write_text(json.dumps(record))
+            bindings = {'DATA_ROOT': str(root)}
+            receipt = materialize(repo, root / 'wapr-runtime', bindings, pose_backend='wapr')
+            self.assertEqual(receipt['pose_backend'], 'wapr')
+            self.assertFalse((root / 'wapr-runtime/fp').exists())
+            self.assertEqual((root / 'wapr-runtime/reference/carton.ply').resolve(), mesh)
+            with self.assertRaisesRegex(ValueError, 'FOUNDATIONPOSE_REPOSITORY'):
+                materialize(repo, root / 'fp-runtime', bindings)
+            self.assertFalse((root / 'fp-runtime').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

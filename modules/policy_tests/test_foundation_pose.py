@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -34,6 +35,29 @@ def adapter(tmp_path, register):
     estimator.refine_with_depth = False
     estimator.estimator = SimpleNamespace(register=register)
     return estimator
+
+
+def test_wapr_checked_tracking_is_explicitly_unsupported():
+    perception = Perception.__new__(Perception)
+    perception.pose_backend = "wapr"
+    with pytest.raises(NotImplementedError, match="does not support background tracking"):
+        perception.begin_tracking(object_id="box", frame=frame(), obj={}, camera_id="source",
+                                  timestamp_s=1.)
+
+
+def test_sam3_prewarm_retains_semantic_receipt_for_wapr():
+    perception = Perception.__new__(Perception)
+    perception.inference_lock = threading.RLock()
+    perception.semantic_backend = "sam3"
+    perception.pose_backend = "wapr"
+    semantic = {"worker_pid": 31, "checkpoint_sha256": "sam3"}
+    pose = {"backend": "wapr", "owner_thread_ident": 71}
+    perception._ensure_sam3 = lambda: SimpleNamespace(prewarm=lambda: semantic)
+    perception._ensure_pose_estimator = lambda: SimpleNamespace(prewarm=lambda: pose)
+    result = perception.prewarm_models()
+    assert result["sam3"] is semantic
+    assert result["wapr"] is pose
+    assert result["pose_backend"] == "wapr"
 
 
 def test_object_to_camera_composes_calibration_and_rotated_top_offset(tmp_path):

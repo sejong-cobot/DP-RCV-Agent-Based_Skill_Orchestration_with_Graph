@@ -14,7 +14,7 @@
 
 클릭하면 원본 MP4를 확인할 수 있습니다.
 
-두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose → GraspGen → cuRobo v2**를 사용합니다.
+두산 **H2017 + OnRobot Lift100 + 6컵 석션 그리퍼**로 정돈된 상자 24개를 이송하는 Isaac Sim 코드입니다. 두 대의 overhead Zivid 3 카메라와 **SAM3 → FoundationPose / WAPR → GraspGen → cuRobo v2**를 사용합니다.
 
 ## 환경 설정
 
@@ -31,7 +31,7 @@ nvidia-smi
 sudo apt-get update
 sudo apt-get install -y python3 git gh curl build-essential pkg-config cmake \
   libeigen3-dev libboost-system-dev libboost-program-options-dev \
-  libgl1 libegl1 libglib2.0-0t64 ffmpeg graphviz
+  libgl1 libegl1 libglvnd-dev libglib2.0-0t64 ffmpeg graphviz
 
 sudo install -d -o "$(id -u)" -g "$(id -g)" "$GAP_STORAGE"
 mkdir -p "$GAP_STORAGE/installers/tmp" "$GAP_STORAGE/toolchains"
@@ -47,18 +47,20 @@ sh "$GAP_STORAGE/installers/cuda_12.8.1_linux.run" --silent --toolkit \
 
 ### 2. 코드와 설치 도구
 
-`GAP_DATA`에는 새 설치용 경로를 지정합니다. 기존 실험 환경을 덮어쓰지 않습니다.
+`GAP_DATA`에는 새 설치용 경로를 지정합니다. 최초 `init` 전에 `POSE_BACKEND`를 `foundationpose`(기본) 또는 `wapr`로 선택하고, 아래 모든 단계에서 같은 값을 사용합니다. 이미 다른 backend로 초기화한 경로는 별도 설치 경로로 구분합니다.
 
 ```bash
 gh auth login --hostname github.com --git-protocol https --web
 gh auth setup-git
-git clone https://github.com/kimyg119/test_GaP.git gap-h2017-palletizing
+git clone https://github.com/sejong-cobot/DP-RCV-Agent-Based_Skill_Orchestration_with_Graph.git gap-h2017-palletizing
 cd gap-h2017-palletizing
 
-export GAP_DATA="$GAP_STORAGE/gap-h2017"
+export POSE_BACKEND=foundationpose  # WAPR 경로는 여기서 wapr로 변경
+export GAP_DATA="$GAP_STORAGE/gap-h2017-$POSE_BACKEND"
 export CUDA_TOOLKIT="$GAP_STORAGE/toolchains/cuda-12.8"
 
 python3 -m release_tools.setup_environment \
+  --pose-backend "$POSE_BACKEND" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" init
 source "$GAP_DATA/config/environment.sh"
 
@@ -72,16 +74,23 @@ source "$GAP_DATA/envs/tools/bin/activate"
 
 ### 3. Isaac Sim과 모델 환경
 
-Isaac Sim 6.0.1, IsaacLab, SAM3, FoundationPose, GraspGen, cuRobo를 설치합니다.
+Isaac Sim 6.0.1, IsaacLab, SAM3, 선택한 FoundationPose 또는 WAPR, GraspGen, cuRobo를 설치합니다.
 
 ```bash
 python3 -m release_tools.setup_environment \
+  --pose-backend "$POSE_BACKEND" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" sources
 python3 -m release_tools.setup_environment \
+  --pose-backend "$POSE_BACKEND" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" packages
 python3 -m release_tools.setup_environment \
+  --pose-backend "$POSE_BACKEND" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" native
 ```
+
+WAPR 선택은 **FoundationPose의 연구·평가 목적 비상업용 제한이 있는 의존성을 대체**하기 위한 경로입니다. WAPR 설치에서는 FoundationPose 코드·가중치·환경과 nvdiffrast를 제외합니다. 소스 LGPL-2.1-only, 가중치 CC BY-ND 4.0 조건과 전체 스택 검토 범위는 [자세 추정기와 라이선스](docs/pose-backends.md)에 정리했습니다.
+
+WAPR는 별도 `$GAP_DATA/envs/wapr` interpreter와 `$GAP_DATA/wapr/cache/weights`를 사용하며 `WAPR_BACKEND=torch`, `WAPR_RENDERER=ogl`로 실행됩니다. Linux 빌드에는 CUDA toolkit 외에 C++17 compiler, CMake, OpenGL 및 EGL 개발 header/library가 필요합니다. 이 최소 경로는 detector/TensorRT extras나 GroundingDINO·Ultralytics를 설치하지 않고 기존 SAM3를 사용합니다.
 
 ### 4. 연결과 설치 확인
 
@@ -89,11 +98,12 @@ python3 -m release_tools.setup_environment \
 
 ```bash
 python3 -m release_tools.setup_environment \
+  --pose-backend "$POSE_BACKEND" \
   --data-root "$GAP_DATA" --cuda-toolkit "$CUDA_TOOLKIT" check
-python3 palletizing.py configure \
+python3 palletizing.py configure --pose-backend "$POSE_BACKEND" \
   --bindings "$GAP_DATA/config/bindings.json" \
   --data-root "$GAP_DATA/artifacts"
-python3 palletizing.py doctor --hash-assets
+python3 palletizing.py doctor --pose-backend "$POSE_BACKEND" --hash-assets
 ```
 
 설치 구성과 오류별 재시작 명령은 [환경 설정 상세](docs/environment.md)에 있습니다. `doctor`는 파일·버전·연결을 검사합니다. 실제 GPU 추론과 물리 동작은 아래 상자 1개 실행으로 확인합니다.
@@ -214,6 +224,5 @@ flowchart TD
 python3 palletizing.py evaluate \
   --run "$GAP_DATA/artifacts/runs/organized24_001"
 ```
-
 
 

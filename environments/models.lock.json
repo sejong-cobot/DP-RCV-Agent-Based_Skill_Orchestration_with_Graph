@@ -3,6 +3,30 @@
   "kind": "external-model-file-lock",
   "files": [
     {
+      "path": "@@WAPR_CACHE_DIR@@/cache/weights/wapr_w_mask.pth",
+      "role": "wapr_official_cc_by_nd_4_weight",
+      "bytes": 87201655,
+      "sha256": "2c78d11924059cdc5c8f380ba9105d72628c50e3d34269bb86c9c0c072f0ceba"
+    },
+    {
+      "path": "@@WAPR_CACHE_DIR@@/cache/weights/wapr_wo_mask.pth",
+      "role": "wapr_official_cc_by_nd_4_weight",
+      "bytes": 87189289,
+      "sha256": "bf4994ce85f00fec5987059b6bf86b86601ee1dd34d0374bf906b747debe05a0"
+    },
+    {
+      "path": "@@WAPR_CACHE_DIR@@/cache/weights/sapr.pth",
+      "role": "wapr_official_cc_by_nd_4_weight",
+      "bytes": 87187865,
+      "sha256": "40d35718e2281c17ec5fa57e7ef85c1832e14632099f9e534b77a37c65aba7c3"
+    },
+    {
+      "path": "@@WAPR_CACHE_DIR@@/cache/weights/wbps.pth",
+      "role": "wapr_official_cc_by_nd_4_weight",
+      "bytes": 87179545,
+      "sha256": "fdba0553b538881c720c48426fa3783ccc765c266ed810790c77ce5861d1d6ad"
+    },
+    {
       "path": "@@SAM3_CHECKPOINT@@",
       "role": "sam3_checkpoint",
       "bytes": 3450062241,

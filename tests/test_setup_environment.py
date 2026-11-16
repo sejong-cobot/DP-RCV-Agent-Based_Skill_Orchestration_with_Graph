@@ -30,6 +30,31 @@ class SetupEnvironmentTests(unittest.TestCase):
                              'foundationpose', 'graspgen', 'sam3-lift100-01', 'curobo-v080'])
             self.assertFalse(data.exists())
 
+    def test_wapr_plan_and_sources_exclude_foundationpose_and_nvdiffrast(self):
+        from release_tools.setup_environment import Setup
+        with tempfile.TemporaryDirectory() as temp:
+            setup = Setup(REPOSITORY, Path(temp) / 'data', Path('/usr/local/cuda-12.8'),
+                          pose_backend='wapr')
+            self.assertEqual(setup.layers, ['env_isaaclab', 'isaac-overlay', 'perception',
+                             'wapr', 'graspgen', 'sam3-lift100-01', 'curobo-v080'])
+            names = {row['name'] for row in setup.source_rows()}
+            self.assertIn('WAPR', names)
+            self.assertTrue({'FoundationPose', 'pytorch3d', 'nvdiffrast'}.isdisjoint(names))
+            self.assertNotIn('nvdiffrast', setup.lock('wapr')['selected_visible_distributions'])
+            self.assertEqual(setup.env['WAPR_BACKEND'], 'torch')
+            self.assertEqual(setup.env['WAPR_RENDERER'], 'ogl')
+
+    def test_backend_selection_is_persisted_and_cannot_fall_back(self):
+        from release_tools.setup_environment import Setup
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / 'data'
+            Setup(REPOSITORY, data, Path('/usr/local/cuda-12.8'),
+                  pose_backend='wapr').initialize()
+            selection = json.loads((data / 'config/setup.json').read_text())
+            self.assertEqual(selection['pose_backend'], 'wapr')
+            with self.assertRaisesRegex(ValueError, 'different pose backend'):
+                Setup(REPOSITORY, data, Path('/usr/local/cuda-12.8'))
+
     def test_init_refuses_unowned_nonempty_data_root(self):
         with tempfile.TemporaryDirectory() as temp:
             data = Path(temp)

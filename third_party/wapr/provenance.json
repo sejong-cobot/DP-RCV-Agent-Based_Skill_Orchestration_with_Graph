@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/WangYuLin-SEU/WAPR",
+  "commit": "4e591be318a828c91980c58ef8bbdc34e6599881",
+  "scope": "Unmodified upstream notices only; WAPR source and weights remain external.",
+  "files": {
+    "LICENSE": {
+      "upstream_path": "LICENSE",
+      "sha256": "20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331"
+    },
+    "WEIGHTS_LICENSE.txt": {
+      "upstream_path": "WEIGHTS_LICENSE.txt",
+      "sha256": "4a4154a900638f5d9f80c5a27ed5bfdd4edd0ed0dbf9641c6dc8b41b7d5273f3"
+    },
+    "THIRD_PARTY_NOTICES.txt": {
+      "upstream_path": "THIRD_PARTY_NOTICES.txt",
+      "sha256": "d2d91cf2063159cf2b84336e7c7ccf966575109d8847ba856705e66d599a8fc1"
+    },
+    "CC-BY-ND-4.0.txt": {
+      "upstream_path": "wapr/weight_license/CC-BY-ND-4.0.txt",
+      "sha256": "9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b"
+    }
+  }
+}

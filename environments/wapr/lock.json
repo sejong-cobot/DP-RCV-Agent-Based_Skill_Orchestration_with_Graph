@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "backend-install-lock",
+  "environment_name": "wapr",
+  "python_version": "3.12.13",
+  "environment_path_template": "@@ENV_ROOT@@/wapr",
+  "python_executable_template": "@@WAPR_PYTHON@@",
+  "scope": "WAPR-specific OpenGL build packages only. Generic CUDA PyTorch, OpenCV and perception packages are inherited from perception/isaac-overlay/env_isaaclab; FoundationPose and nvdiffrast are deliberately absent.",
+  "own_distributions": [
+    {
+      "name": "cmake",
+      "canonical_name": "cmake",
+      "version": "4.4.3",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": ["py3-none-manylinux_2_17_x86_64", "py3-none-manylinux2014_x86_64"]
+    },
+    {
+      "name": "kornia",
+      "canonical_name": "kornia",
+      "version": "0.8.3",
+      "requires_python": ">=3.11",
+      "installer": "uv",
+      "wheel_tags": ["py3-none-any"]
+    },
+    {
+      "name": "kornia_rs",
+      "canonical_name": "kornia-rs",
+      "version": "0.2.0",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": ["cp312-cp312-manylinux_2_17_x86_64", "cp312-cp312-manylinux2014_x86_64"]
+    },
+    {
+      "name": "ninja",
+      "canonical_name": "ninja",
+      "version": "1.13.2",
+      "requires_python": ">=3.8",
+      "installer": "uv",
+      "wheel_tags": ["py3-none-manylinux_2_17_x86_64", "py3-none-manylinux2014_x86_64"]
+    },
+    {
+      "name": "pybind11",
+      "canonical_name": "pybind11",
+      "version": "3.1.0",
+      "requires_python": ">=3.9",
+      "installer": "uv",
+      "wheel_tags": ["py3-none-any"]
+    }
+  ],
+  "selected_visible_distributions": {
+    "isaacsim": "6.0.1.0",
+    "numpy": "2.5.3",
+    "pip": "26.2.1",
+    "scikit-learn": "1.8.0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "triton": "3.6.0"
+  },
+  "inheritance": ["perception", "isaac-overlay", "env_isaaclab"],
+  "runtime_defaults": {"WAPR_BACKEND": "torch", "WAPR_RENDERER": "ogl"}
+}

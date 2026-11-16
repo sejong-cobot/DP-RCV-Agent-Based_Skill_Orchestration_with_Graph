@@ -9,7 +9,10 @@ import unittest
 from unittest import mock
 
 import palletizing
-from release_tools.project import command_for, launch, preview_launch, reuse_bindings, runtime_environment, validate_name
+from release_tools.project import (command_for, configure, launch, materialize_runtime,
+                                   preview_launch, read_json, reuse_bindings, runtime_environment,
+                                   runtime_links, validate_name)
+from release_tools.resources import prepare_resources
 
 
 class ProjectTests(unittest.TestCase):
@@ -21,14 +24,19 @@ class ProjectTests(unittest.TestCase):
 
     def test_runtime_environment_overrides_old_workspace_and_registry(self):
         values = {'CACHE_ROOT': '/cache', 'HF_CACHE': '/hf', 'OPEN_ROBOT_SKILLS_REPOSITORY': '/skills',
-                  'CUDA_TOOLKIT': '/selected/cuda'}
+                  'CUDA_TOOLKIT': '/selected/cuda', 'WAPR_REPOSITORY': '/selected/WAPR',
+                  'WAPR_CACHE_DIR': '/selected/wapr-cache'}
         env = runtime_environment(Path('/new snapshot'), values,
                                   {'PYTHONPATH': '/old/workspace', 'GAP_SKILLS_PATH': '/old/skills',
-                                   'CUDA_HOME': '/old/cuda', 'TORCH_EXTENSIONS_DIR': '/old/builds'})
+                                   'CUDA_HOME': '/old/cuda', 'TORCH_EXTENSIONS_DIR': '/old/builds',
+                                   'WAPR_REPOSITORY': '/old/WAPR', 'WAPR_RENDERER': 'nvdiffrast'})
         self.assertEqual(env['PYTHONPATH'], '/new snapshot:/new snapshot/gap-core/src')
         self.assertEqual(env['GAP_SKILLS_PATH'], '/skills')
         self.assertEqual(env['CUDA_HOME'], '/selected/cuda')
         self.assertEqual(env['TORCH_EXTENSIONS_DIR'], '/cache/torch_extensions')
+        self.assertEqual(env['WAPR_REPOSITORY'], '/selected/WAPR')
+        self.assertEqual(env['WAPR_CACHE_DIR'], '/selected/wapr-cache')
+        self.assertEqual(env['WAPR_RENDERER'], 'ogl')
 
     def test_unchecked_command_keeps_native_launch_contract(self):
         profile = {'arguments': ['--stations', '1', '--source-layout', '@@SOURCE_SCENARIO@@',
@@ -64,6 +72,104 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(env['PATH'].split(os.pathsep)[0], '/chosen cuda/bin')
         self.assertEqual(env['LD_LIBRARY_PATH'].split(os.pathsep)[0], '/chosen cuda/lib64')
         self.assertEqual(parent['CUDA_PATH'], '/other/cuda')
+
+    def test_wapr_runtime_link_and_environment_do_not_inherit_foundationpose(self):
+        bindings = {'ISAAC_PYTHON': '/env/isaac/bin/python', 'WAPR_PYTHON': '/env/wapr/bin/python',
+                    'GRASPGEN_PYTHON': '/env/grasp/bin/python', 'SAM3_PYTHON': '/env/sam/bin/python',
+                    'DOOSAN_REPOSITORY': '/vendor/doosan', 'VISION_TEXTURES': '/assets/textures',
+                    'BASELINE_ROBOT_ASSETS': '/assets/base'}
+        links = runtime_links(bindings, pose_backend='wapr')
+        destinations = {row['destination'] for row in links}
+        self.assertIn('.venv-wapr', destinations)
+        self.assertNotIn('.venv-foundationpose', destinations)
+        self.assertEqual(next(row['source'] for row in links if row['destination'] == '.venv-wapr'),
+                         '/env/wapr')
+
+    def test_wapr_configure_resources_materialize_and_dry_run_need_no_foundationpose(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repository = root / 'release'
+            source_root = Path(__file__).resolve().parents[1]
+            for relative in ('modules/orchestration/run.py', 'modules/orchestration/launch_trial.py'):
+                target = repository / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((source_root / relative).read_bytes())
+            manifest = {'schema_version': 1, 'required_tokens': [], 'external_resources': [], 'files': [
+                {'source': 'modules/orchestration/run.py',
+                 'destination': 'examples/isaac_warehouse/run.py'},
+                {'source': 'modules/orchestration/launch_trial.py',
+                 'destination': 'examples/isaac_warehouse/launch_trial.py'}]}
+            (repository / 'manifests').mkdir(parents=True)
+            (repository / 'manifests/source-map.json').write_text(json.dumps(manifest))
+            (repository / 'configs').mkdir()
+            profile = {'timeout_seconds': 100, 'arguments': [
+                '--pose-backend', 'wapr', '--pose-initialization', 'upright_surface_center',
+                '--wapr-renderer', 'ogl']}
+            (repository / 'configs/organized24-wapr.json').write_text(json.dumps(profile))
+            external = root / 'external'
+            bindings = {'DATA_ROOT': str(external / 'data'),
+                        'CACHE_ROOT': str(external / 'cache'), 'HF_CACHE': str(external / 'hf'),
+                        'CUDA_TOOLKIT': str(external / 'cuda'),
+                        'GRASPGEN_REPOSITORY': str(external / 'vendor/GraspGen'),
+                        'GRASPGEN_MODEL_ROOT': str(external / 'models/graspgen'),
+                        'GRASPGEN_TRAINING_RUN': str(external / 'training/graspgen'),
+                        'WAPR_REPOSITORY': str(external / 'vendor/WAPR'),
+                        'WAPR_CACHE_DIR': str(external / 'wapr'),
+                        'FOUNDATIONPOSE_REFERENCE_ROOT': str(external / 'catalog'),
+                        'H2017_ROBOT_USD': str(external / 'robots/h2017.usdc'),
+                        'A0912_ROBOT_USD': str(external / 'robots/a0912.usdc'),
+                        'DOOSAN_REPOSITORY': str(external / 'vendor/doosan'),
+                        'VISION_TEXTURES': str(external / 'textures'),
+                        'BASELINE_ROBOT_ASSETS': str(external / 'baseline')}
+            for token, layer in [('ISAAC_PYTHON', 'isaac'), ('WAPR_PYTHON', 'wapr'),
+                                 ('GRASPGEN_PYTHON', 'graspgen'), ('SAM3_PYTHON', 'sam3')]:
+                bindings[token] = str(external / f'envs/{layer}/bin/python')
+            for token in ('CUDA_TOOLKIT', 'GRASPGEN_REPOSITORY', 'WAPR_REPOSITORY',
+                          'DOOSAN_REPOSITORY', 'VISION_TEXTURES', 'BASELINE_ROBOT_ASSETS',
+                          'FOUNDATIONPOSE_REFERENCE_ROOT'):
+                Path(bindings[token]).mkdir(parents=True, exist_ok=True)
+            for token in ('H2017_ROBOT_USD', 'A0912_ROBOT_USD', 'ISAAC_PYTHON', 'WAPR_PYTHON',
+                          'GRASPGEN_PYTHON', 'SAM3_PYTHON'):
+                path = Path(bindings[token]); path.parent.mkdir(parents=True, exist_ok=True); path.touch()
+            model = Path(bindings['GRASPGEN_MODEL_ROOT']); model.mkdir(parents=True)
+            (model / 'model.yml').write_text('model\n')
+            training = Path(bindings['GRASPGEN_TRAINING_RUN']); training.mkdir(parents=True)
+            protocol = {'arguments': {'vendor': '/old', 'config': '/old/model.yml'}}
+            protocol_bytes = (json.dumps(protocol) + '\n').encode()
+            (training / 'protocol.json').write_bytes(protocol_bytes)
+            complete = {'models': [{'mode': mode, 'checkpoint': '/old'}
+                                   for mode in ('generator', 'discriminator')]}
+            (training / 'training_complete.json').write_text(json.dumps(complete))
+            for mode in ('generator', 'discriminator'):
+                path = training / mode / 'best.pth'; path.parent.mkdir(); path.touch()
+            (Path(bindings['FOUNDATIONPOSE_REFERENCE_ROOT']) / 'model_catalog.json').write_text('{}\n')
+            private = root / 'bindings.json'; private.write_text(json.dumps(bindings))
+            config = configure(repository, bindings_file=private, data_root=root / 'runs',
+                               pose_backend='wapr')
+            self.assertNotIn('FOUNDATIONPOSE_REPOSITORY', config['bindings'])
+            self.assertNotIn('FOUNDATIONPOSE_PYTHON', config['bindings'])
+            self.assertNotIn('FOUNDATIONPOSE_MODEL_ROOT', config['bindings'])
+            preview = preview_launch(repository, name='wapr-dry', boxes=1, gui=False,
+                                     pose_backend='wapr')
+            runtime = Path(preview['command'][0]).parents[2]
+            view = prepare_resources(runtime.parent / 'resources', config['bindings'],
+                                     pose_backend='wapr')
+            build = materialize_runtime(repository, runtime, view['bindings'],
+                                        runtime_links=runtime_links(view['bindings'], pose_backend='wapr'),
+                                        pose_backend='wapr')
+            command = preview['command']
+            self.assertTrue((runtime / '.venv-wapr').is_symlink())
+            self.assertFalse((runtime / '.venv-foundationpose').exists())
+            self.assertIn('wapr', command)
+            rendered = (runtime / 'examples/isaac_warehouse/run.py').read_text()
+            self.assertIn('"wapr": ".venv-wapr"', rendered)
+            self.assertIn('"--wapr-initialization", args.wapr_initialization', rendered)
+            self.assertIn('"--wapr-initialization", "--pose-initialization"', rendered)
+            self.assertIn('choices=("ogl",)', rendered)
+            self.assertIn('args.pose_backend not in ("foundationpose", "wapr")', rendered)
+            self.assertIn('WAPR persistent tracking is unsupported', rendered)
+            self.assertEqual(build['modified_source_files'], [])
+            self.assertEqual(read_json(repository / '.local/config.json')['pose_backend'], 'wapr')
 
     def test_reject_escape_and_invalid_transfer_counts(self):
         for name in ('../run', 'name/child', '', '.hidden'):
@@ -110,6 +216,18 @@ class SimulatorModeTests(unittest.TestCase):
         self.assertEqual(default['command'].count('--gui'), 1)
         self.assertNotIn('--gui', headless['command'])
         self.assertFalse(default['executed'])
+        self.assertFalse(self.artifacts.exists())
+
+    def test_wapr_dry_run_selects_wapr_profile_without_dependency_checks(self):
+        (self.repo / '.local/config.json').write_text(json.dumps({
+            'artifact_root': str(self.artifacts), 'pose_backend': 'wapr', 'bindings': {}}))
+        (self.repo / 'configs/organized24-wapr.json').write_text(json.dumps({
+            'arguments': ['--pose-backend', 'wapr', '--pose-initialization',
+                          'upright_surface_center'], 'timeout_seconds': 100}))
+        result = preview_launch(self.repo, name='wapr-test', pose_backend='wapr')
+        self.assertEqual(result['command'][result['command'].index('--pose-backend') + 1], 'wapr')
+        self.assertIn('upright_surface_center', result['command'])
+        self.assertFalse(result['dependencies_checked'])
         self.assertFalse(self.artifacts.exists())
 
     def test_gui_without_display_fails_before_setup_or_artifact_creation(self):

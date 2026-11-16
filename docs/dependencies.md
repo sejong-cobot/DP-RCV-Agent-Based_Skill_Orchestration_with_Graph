@@ -4,10 +4,13 @@
 
 ```bash
 python3 -m release_tools.download_resources \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --bindings "$GAP_DATA/config/bindings.json"
 ```
 
-- 모델: SAM3, FoundationPose scorer/refiner, GraspGen 공식 가중치와 6컵 generator/discriminator.
+WAPR 선택 시 `--pose-backend wapr`을 추가합니다. 이 경우 FoundationPose scorer/refiner는 제외되고 `SEU-WYL/WAPR`의 고정 revision에서 공식 `wapr_w_mask`, `wapr_wo_mask`, `sapr`, `wbps` 네 파일만 SHA-256 검증 후 `$GAP_DATA/wapr/cache/weights/`에 둡니다.
+
+- 모델: SAM3, 선택한 FoundationPose scorer/refiner 또는 WAPR 공식 4 weights, GraspGen 공식 가중치와 6컵 generator/discriminator.
 - 장면: H2017·A0912·Lift100·Zivid 외형, 텍스처, 상자 모델, 원본 정돈 배치, 로봇 충돌 형상.
 - 소스: `sources.lock.json`의 고정 commit을 설치 명령으로 받습니다. 실행에 필요한 `.git`은 유지합니다.
 
@@ -15,6 +18,7 @@ python3 -m release_tools.download_resources \
 
 ```bash
 python3 palletizing.py configure \
+  --pose-backend "${POSE_BACKEND:-foundationpose}" \
   --bindings "$GAP_DATA/config/bindings.json" \
   --data-root "$GAP_DATA/artifacts"
 python3 palletizing.py doctor --hash-assets

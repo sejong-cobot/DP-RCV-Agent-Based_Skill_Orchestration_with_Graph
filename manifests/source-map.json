@@ -584,8 +584,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/foundation_pose.py",
       "original_sha256": "571864d3ee6c0cd8d98250208113b2a2bfc0c75ccd7a2ff85556af6eb016d1db",
-      "template_sha256": "97fe5dc30dd4178a4d3583a600afdeb3ba1c45ce70840931942a6b5cc229ad29",
-      "bytes": 27740,
+      "template_sha256": "ad6925da339dae58796169b04ac998e4b9d84e1eb64227f1e118f9f557b9444a",
+      "bytes": 28183,
       "tokens": [
         "DATA_ROOT"
       ]
@@ -878,8 +878,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/perception.py",
       "original_sha256": "8681dc2e6823b8554670d0e4b26c821564ebdc06a3595766d3bd325afd3b9a58",
-      "template_sha256": "8681dc2e6823b8554670d0e4b26c821564ebdc06a3595766d3bd325afd3b9a58",
-      "bytes": 54394,
+      "template_sha256": "775addbd75b84ca09d3dedf5a39e4af38d30889c9c0c818f416bc976e50d078f",
+      "bytes": 55188,
       "tokens": []
     },
     {
@@ -957,8 +957,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/pose_depth_fitting.py",
       "original_sha256": "d6512f680a007f8a5c61e3b4b4a704648f751742a0bbcfa3445a4d02955e6660",
-      "template_sha256": "d6512f680a007f8a5c61e3b4b4a704648f751742a0bbcfa3445a4d02955e6660",
-      "bytes": 7137,
+      "template_sha256": "a821252463c6953d03a257c02c82136bb3ff03582263d26c075c20628f1a9265",
+      "bytes": 7135,
       "tokens": []
     },
     {
@@ -968,8 +968,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/pose_depth_refinement.py",
       "original_sha256": "6d37f5cd689cd0f6228cba916ac7bc20a12cccd629c73585163acf2ea18c322d",
-      "template_sha256": "6d37f5cd689cd0f6228cba916ac7bc20a12cccd629c73585163acf2ea18c322d",
-      "bytes": 12481,
+      "template_sha256": "f9d5696fef0a8c9604d2cb927d04f008cc24d973bc18bfba6cb60b151d73e625",
+      "bytes": 12477,
       "tokens": []
     },
     {
@@ -1012,8 +1012,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/run.py",
       "original_sha256": "d27a86abeaaf3d659f82f3c63c900040c4a1e880b03363adc277be2bd22ee2ea",
-      "template_sha256": "5e56b57a0f7a4619a40631574258bdfb032432fda2c964ef0e7310a66c3a8aaf",
-      "bytes": 35545,
+      "template_sha256": "bc7fde812bb1fe0c9bbcae95365afbe3df755b8b255573d351437b882eb52392",
+      "bytes": 36331,
       "tokens": [
         "CACHE_ROOT",
         "HF_CACHE"
@@ -1158,8 +1158,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/suction_grasp.py",
       "original_sha256": "9b497363c9856fc336250c7bd1df346dfdbe8e1b0c93b80e83d8c19520a0a7a0",
-      "template_sha256": "c7bc551fe7462e060d1e580c6a99ee4171fd139e35b4604e0dc7a85b25c9ebc6",
-      "bytes": 32640,
+      "template_sha256": "0c0dae6ea8e4fd8aff43cdbb10ab5369364271e33bc47b889f3774bde091c4da",
+      "bytes": 32699,
       "tokens": [
         "DATA_ROOT"
       ]
@@ -1215,8 +1215,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_foundation_pose.py",
       "original_sha256": "212949212e9205d03091a6b7a4567d22c3e44b2b49c7b3ee4b16acfafb96e9b4",
-      "template_sha256": "212949212e9205d03091a6b7a4567d22c3e44b2b49c7b3ee4b16acfafb96e9b4",
-      "bytes": 8620,
+      "template_sha256": "f8d9bf37810c2ea20431bd0d4c52b4328daf5698dab19f4be7890d4b84625da0",
+      "bytes": 9699,
       "tokens": []
     },
     {
@@ -1281,8 +1281,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/test_unchecked_perception.py",
       "original_sha256": "73a5721a4450f9a1f791c4846039aa8c6a656fd6560f9d17613a1154723df8ee",
-      "template_sha256": "73a5721a4450f9a1f791c4846039aa8c6a656fd6560f9d17613a1154723df8ee",
-      "bytes": 19416,
+      "template_sha256": "47ee2654c17de440a2e223eff28c1680e3b2ee0c3c32b633cb50b58beede869b",
+      "bytes": 19766,
       "tokens": []
     },
     {
@@ -1336,8 +1336,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_perception.py",
       "original_sha256": "14f0c0cacf18e149cd58b4eba971209000f85d72d25f10b168340a707abffb4c",
-      "template_sha256": "26cd3852609e42cc687c267878121fc45ecf364a236295c043a2952a2b0317bf",
-      "bytes": 13663,
+      "template_sha256": "1cb2c5378a291a171e01d2f2ef0114132180fe7bf5038befaaf72c4c7833021a",
+      "bytes": 14957,
       "tokens": []
     },
     {
@@ -1358,8 +1358,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/unchecked_worker.py",
       "original_sha256": "e05421556d458f963489a18179cb8be6f60ea2a803afb892610998379fdc5c72",
-      "template_sha256": "31d13708dd01e02592dc825f6dad1e6b61ef3537f40e62d059224e261b2944f9",
-      "bytes": 34131,
+      "template_sha256": "cdc02f13d7815f64e86b7ff63b2f01f75ce0111b907ef5b63454be56247ce329",
+      "bytes": 35120,
       "tokens": []
     },
     {
@@ -1369,8 +1369,8 @@
       "kind": "text",
       "original_source": "@@RUNTIME_ROOT@@/examples/isaac_warehouse/worker.py",
       "original_sha256": "9979cb6e2a3f7a4caefc1c61a4bbcdec5c5431d8b41b39ee680abd77c5e9ff05",
-      "template_sha256": "d96704b70421e88c99aac77cc84ea73fc4556aba8bb1257ebf9bfda389303dc5",
-      "bytes": 200082,
+      "template_sha256": "b78703ccc0925a1cd5ca69e12df24438325d94c937f78e52db97b33c8196df1a",
+      "bytes": 200925,
       "tokens": [
         "CUROBO_PYTHON"
       ]
@@ -1916,6 +1916,96 @@
       "template_sha256": "4dea99bfaa016e21bc860d73f344236bd1e5c4977d1a9a8fd32f822b500ae1be",
       "bytes": 7353,
       "tokens": []
+    },
+    {
+      "source": "modules/perception/pose_reference.py",
+      "destination": "examples/isaac_warehouse/pose_reference.py",
+      "group": "perception",
+      "kind": "text",
+      "provenance": "Repository-authored WAPR integration; no original runtime export.",
+      "template_sha256": "328b10772f934af986d7af69b232a0599d8436f52f8c8df75c3d4f4495aa4a35",
+      "bytes": 7571,
+      "tokens": []
+    },
+    {
+      "source": "modules/perception/wapr_pose.py",
+      "destination": "examples/isaac_warehouse/wapr_pose.py",
+      "group": "perception",
+      "kind": "text",
+      "provenance": "Repository-authored WAPR integration; no original runtime export.",
+      "template_sha256": "4fc8aa8e490ddec9705a68b1ca6f21d3ad049e1e32dea0c0f738b058034ba426",
+      "bytes": 18759,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_wapr_pose.py",
+      "destination": "examples/isaac_warehouse/test_wapr_pose.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "provenance": "Repository-authored WAPR integration; no original runtime export.",
+      "template_sha256": "525db914a738967b2ba4ea2e7d80f2cfcbe11c3d2a983c7549c1680f0e82e2bd",
+      "bytes": 5773,
+      "tokens": []
+    },
+    {
+      "source": "modules/policy_tests/test_suction_grasp.py",
+      "destination": "examples/isaac_warehouse/test_suction_grasp.py",
+      "group": "policy_tests",
+      "kind": "text",
+      "provenance": "Repository-authored WAPR integration; no original runtime export.",
+      "template_sha256": "7e9471bea041f897f4a3784d985b17a7f39aac07baebc1fcc8360a20a735f676",
+      "bytes": 3261,
+      "tokens": []
+    },
+    {
+      "source": "third_party/wapr/LICENSE",
+      "destination": "third_party/wapr/LICENSE",
+      "group": "third_party_notices",
+      "kind": "text",
+      "provenance": "Unmodified upstream notice; commit and original path in third_party/wapr/provenance.json.",
+      "template_sha256": "20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331",
+      "bytes": 26526,
+      "tokens": []
+    },
+    {
+      "source": "third_party/wapr/WEIGHTS_LICENSE.txt",
+      "destination": "third_party/wapr/WEIGHTS_LICENSE.txt",
+      "group": "third_party_notices",
+      "kind": "text",
+      "provenance": "Unmodified upstream notice; commit and original path in third_party/wapr/provenance.json.",
+      "template_sha256": "4a4154a900638f5d9f80c5a27ed5bfdd4edd0ed0dbf9641c6dc8b41b7d5273f3",
+      "bytes": 2842,
+      "tokens": []
+    },
+    {
+      "source": "third_party/wapr/CC-BY-ND-4.0.txt",
+      "destination": "third_party/wapr/CC-BY-ND-4.0.txt",
+      "group": "third_party_notices",
+      "kind": "text",
+      "provenance": "Unmodified upstream notice; commit and original path in third_party/wapr/provenance.json.",
+      "template_sha256": "9cc97638cf0185884ac800144b6246c7772f94ff2cc70686afa9574aaea4fa2b",
+      "bytes": 18438,
+      "tokens": []
+    },
+    {
+      "source": "third_party/wapr/THIRD_PARTY_NOTICES.txt",
+      "destination": "third_party/wapr/THIRD_PARTY_NOTICES.txt",
+      "group": "third_party_notices",
+      "kind": "text",
+      "provenance": "Unmodified upstream notice; commit and original path in third_party/wapr/provenance.json.",
+      "template_sha256": "d2d91cf2063159cf2b84336e7c7ccf966575109d8847ba856705e66d599a8fc1",
+      "bytes": 17641,
+      "tokens": []
+    },
+    {
+      "source": "third_party/wapr/provenance.json",
+      "destination": "third_party/wapr/provenance.json",
+      "group": "third_party_notices",
+      "kind": "text",
+      "provenance": "Unmodified upstream notice; commit and original path in third_party/wapr/provenance.json.",
+      "template_sha256": "b5a1cd034cd422e065f9af0ea1afd1c30ed6d105c80462e5a1dcec3c5bdc462c",
+      "bytes": 880,
+      "tokens": []
     }
   ],
   "external_resources": [
@@ -2277,7 +2367,10 @@
       "role": "FoundationPose weight configuration",
       "required": true,
       "sha256": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686",
-      "bytes": 708
+      "bytes": 708,
+      "pose_backends": [
+        "foundationpose"
+      ]
     },
     {
       "source": "@@FOUNDATIONPOSE_REPOSITORY@@/weights/2024-01-11-20-02-45/config.yml",
@@ -2286,7 +2379,10 @@
       "role": "FoundationPose weight configuration",
       "required": true,
       "sha256": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f",
-      "bytes": 778
+      "bytes": 778,
+      "pose_backends": [
+        "foundationpose"
+      ]
     }
   ],
   "required_tokens": [

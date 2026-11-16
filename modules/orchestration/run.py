@@ -51,7 +51,12 @@ parser.add_argument("--video", action="store_true")
 parser.add_argument("--record-views", action="store_true",
                     help="Record synchronized robot video and delivered policy RGB-D (one station)")
 parser.add_argument("--gui", action="store_true")
-parser.add_argument("--pose-backend", choices=("foundationpose", "geometry"), default="foundationpose")
+parser.add_argument("--pose-backend", choices=("foundationpose", "wapr", "geometry"), default="foundationpose")
+parser.add_argument("--wapr-initialization", "--pose-initialization", dest="wapr_initialization",
+                    choices=("native", "upright_surface_center"), default="native",
+                    help="WAPR initialization; --pose-initialization is an accepted alias")
+parser.add_argument("--wapr-renderer", choices=("ogl",), default="ogl",
+                    help="WAPR renderer; this release supports the OpenGL path only")
 parser.add_argument("--grasp-backend", choices=("graspgen", "top_center"), default="graspgen")
 parser.add_argument("--graspgen-num-grasps", type=int, default=4096)
 parser.add_argument("--graspgen-model-profile", choices=("legacy_single_cup", "finetuned_six_cup_v1"),
@@ -116,7 +121,7 @@ if args.record_views and (not args.video or len(args.stations) != 1):
 if args.camera_topology == "active-pair" and len(args.stations) != 1:
     parser.error("--camera-topology active-pair requires one active station")
 if args.persistent_pose_tracking and (len(args.stations) != 1 or args.pose_backend != "foundationpose"):
-    parser.error("Persistent tracking requires one station and FoundationPose")
+    parser.error("Persistent tracking requires one station and FoundationPose; WAPR persistent tracking is unsupported")
 if not 0.1 <= args.tracking_stream_hz <= 2.:
     parser.error("Tracking stream must be bounded between 0.1 and 2 Hz")
 if not 0. <= args.inspection_recovery_clearance_m <= .05:
@@ -129,8 +134,8 @@ if args.joint_velocity_feedforward and args.trajectory_payload_format not in ("c
     parser.error("Joint velocity feedforward requires a derivative-preserving trajectory")
 if any(i not in (1, 2, 3) for i in args.stations):
     parser.error("Stations must be1,2,3")
-if args.grasp_backend == "graspgen" and args.pose_backend != "foundationpose":
-    parser.error("--grasp-backend graspgen requires --pose-backend foundationpose")
+if args.grasp_backend == "graspgen" and args.pose_backend not in ("foundationpose", "wapr"):
+    parser.error("--grasp-backend graspgen requires a learned pose backend (foundationpose or wapr)")
 if args.graspgen_training_run and args.graspgen_model_profile != "finetuned_six_cup_v1":
     parser.error("--graspgen-training-run requires the finetuned_six_cup_v1 profile")
 if args.graspgen_model_profile != "legacy_single_cup" and args.grasp_backend != "graspgen":
@@ -436,8 +441,9 @@ try:
             ):
                 worker = subprocess.Popen(
                     [
-                        str(ROOT / (".venv-foundationpose" if args.pose_backend == "foundationpose"
-                                    else ".venv-perception") / "bin/python"),
+                        str(ROOT / {"foundationpose": ".venv-foundationpose",
+                                    "wapr": ".venv-wapr",
+                                    "geometry": ".venv-perception"}[args.pose_backend] / "bin/python"),
                         str(HERE / "worker.py"),
                         "--address",
                         address,
@@ -451,6 +457,9 @@ try:
                         *recipe_args,
                         *worker_arguments(args),
                         "--pose-backend", args.pose_backend,
+                        *(["--wapr-initialization", args.wapr_initialization,
+                           "--wapr-renderer", args.wapr_renderer]
+                          if args.pose_backend == "wapr" else []),
                         "--grasp-backend", args.grasp_backend,
                         "--graspgen-num-grasps", str(args.graspgen_num_grasps),
                         "--graspgen-model-profile", args.graspgen_model_profile,

@@ -1,5 +1,6 @@
 """CPU behavior at learned-model boundaries; no claim of neural inference."""
 import json
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -121,8 +122,10 @@ def test_unchecked_session_constructors_receive_none_mode(tmp_path, monkeypatch)
     def constructor(*args, **kwargs):
         calls.append(kwargs)
         return SimpleNamespace(prewarm=lambda: {'validation_performed': False}, close=lambda: None)
-    for name in ('Sam3Service', 'FoundationPoseEstimator', 'SuctionGraspEstimator'):
+    for name in ('Sam3Service', 'SuctionGraspEstimator'):
         monkeypatch.setattr(module, name, constructor)
+    monkeypatch.setitem(sys.modules, 'foundation_pose', SimpleNamespace(
+        DEFAULT_MODEL='default-model', FoundationPoseEstimator=constructor))
     session = module.UncheckedPerception(tmp_path, dict(sam3_python='python', sam3_repo='repo', sam3_checkpoint='weight'))
     result = session.prewarm_models()
     assert len(calls) == 3 and all(c['validation_mode'] == 'none' for c in calls)
@@ -242,9 +245,10 @@ def test_grasp_uses_single_raw_score_argmax_without_geometric_correction(tmp_pat
     assert record['selection_mode'] == 'highest_model_score'
 
 
-def test_select_uses_one_source_semantic_call_and_rule_then_one_fp_gg(tmp_path, monkeypatch):
+@pytest.mark.parametrize('backend', ['foundationpose', 'wapr'])
+def test_select_uses_one_source_semantic_call_and_rule_then_one_fp_gg(tmp_path, monkeypatch, backend):
     import unchecked_perception as module
-    pipeline = module.UncheckedPerception(tmp_path, {})
+    pipeline = module.UncheckedPerception(tmp_path, {'pose_backend': backend})
     calls = []
     masks = np.zeros((2, 96, 96), np.uint8)
     masks[0, 10:40, 10:40] = 255
@@ -255,9 +259,10 @@ def test_select_uses_one_source_semantic_call_and_rule_then_one_fp_gg(tmp_path, 
         return dict(boxes=np.array([[10, 10, 40, 40], [50, 50, 80, 80]]), masks=masks,
                     scores=np.array([.2, .99]), receipt=dict(inference_index=0, worker_pid=1))
     def pose(frame, mask, **kwargs):
-        calls.append('fp')
-        return dict(pose=np.eye(4), object_pose=np.eye(4), pose_backend='foundationpose',
-                    model_dimensions_m=np.array([.4, .3, .2]), model_id='reference', foundationpose_event=0)
+        calls.append(backend)
+        return dict(pose=np.eye(4), object_pose=np.eye(4), pose_backend=backend,
+                    model_dimensions_m=np.array([.4, .3, .2]), model_id='reference',
+                    **{backend+'_event': 0})
     def grasp(frame, obj, **kwargs):
         calls.append('gg')
         return dict(contact_tcp_pose=np.eye(4), top_to_tcp=np.eye(4), tcp_to_top=np.eye(4),
@@ -267,7 +272,9 @@ def test_select_uses_one_source_semantic_call_and_rule_then_one_fp_gg(tmp_path, 
     pipeline.grasp_estimator = SimpleNamespace(estimate_unchecked=grasp, close=lambda: None)
     source = frame()
     result = pipeline.select(dict(timestamp_s=2., cameras={'source': source, 'target': {'unused': True}}))
-    assert calls == ['sam3', 'fp', 'gg']
+    assert calls == ['sam3', backend, 'gg']
+    assert result['evidence'][backend+'_event'] == 0
+    assert result['evidence']['pose_event'] == 0
     assert result['selected']['sam3_instance_index'] == 0  # closest, not highest semantic score
     assert result['selected']['camera'] == 'source'
     assert result['selected_proposal_index'] == 0
